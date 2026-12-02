@@ -29,8 +29,10 @@ theme:
     - content.code.copy
     - search.highlight
     - toc.follow
+    - content.tooltips
 
 markdown_extensions:
+  - abbr
   - admonition
   - attr_list
   - md_in_html
@@ -46,8 +48,10 @@ markdown_extensions:
       alternate_style: true
   - pymdownx.superfences
   - pymdownx.snippets:
-      base_path: [docs]
+      base_path: [docs, .]
       check_paths: true
+      auto_append:
+        - includes/abbreviations.md
 
 extra_css:
   - stylesheets/extra.css
