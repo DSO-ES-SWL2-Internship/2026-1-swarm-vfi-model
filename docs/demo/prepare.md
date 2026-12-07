@@ -10,7 +10,7 @@
 | Device | What the project used | Notes |
 | --- | --- | --- |
 | **VM** | Ubuntu 22.04.5 LTS on VMware, 10 virtual CPUs, 7 GB RAM; Python 3.10.12, GStreamer 1.20.3, ffmpeg 4.4.2 | Other recent Ubuntu versions are likely to work, but these are the versions the project was tested with |
-| **Raspberry Pi** | Raspberry Pi 4B <!-- TODO(Roel): add the Pi's OS and version, Python and GStreamer versions: `cat /etc/os-release`, `python3 --version`, `gst-launch-1.0 --version` --> | Only streams a file, so it needs very little |
+| **Raspberry Pi** | Raspberry Pi 4B on Debian GNU/Linux 12 (bookworm); Python 3.11.2, GStreamer 1.22.0 |  |
 | **i.MX 8M Plus board** | NXP i.MX 8M Plus EVK, booting from an SD card with the project's Linux image | The image already contains everything the relay needs |
 | **Network** | One Wi-Fi network that all three devices join (the project used a phone hotspot) | The board and the Pi must be able to reach each other, and the VM must be able to reach both |
 
@@ -159,7 +159,7 @@ installed on the board.
 1. Write the image to an SD card, as described in
    [Yocto: flash the image](../implementation/yocto.md#flash-the-image). If you do not have a built image, the same
    page explains how to build one.
-2. Set the board's boot switches to **0011** (boot from the SD card). <!-- TODO(Roel): name the switch bank (e.g. SW4) and where it is on the board. -->
+2. Set the board's boot switches to **0011** (boot from the SD card). These switches are found at the switch bank `SW4` located near the power switch.
 3. Insert the card and power the board on.
 
 ### Open the serial console
@@ -179,7 +179,7 @@ The image joins the Wi-Fi network whose name and password were written into it w
 network, edit the settings on the board and restart Wi-Fi, from the serial console:
 
 ```bash
-vi /etc/wpa_supplicant/wpa_supplicant-mlan0.conf     # set ssid="..." and psk="..."
+vim /etc/wpa_supplicant/wpa_supplicant-mlan0.conf     # set ssid="..." and psk="..."
 systemctl restart wpa_supplicant@mlan0
 ```
 

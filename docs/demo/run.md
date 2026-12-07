@@ -7,14 +7,15 @@
 
 ## The order to start things in
 
-The three programs connect to each other in a fixed way. The Pi's sender waits for the relay to connect to it. The
-relay, however, connects to the Pi only once the viewer has connected to the relay, so that no frame is sent before
-anyone can watch it. This leads to one rule: **the sender must already be running when you press Connect in the
-viewer.** These pages always start the programs in the same order: Pi, then board, then VM.
+Start the scripts in this order:
+1. On the Pi, run the sender script (`run_sender.sh`).
+2. On the i.MX8, run the relay script (`run_relay.sh` or `run_demo2.sh`), after waiting for a short while.
+3. On the VM, run the receiver script (with the side-by-side comparison) (`demo_viewer.py`) after waiting for a short while.
 
-If the relay has not run since the model last changed, run the check at the end of
-[Preparing the demos](prepare.md#check-that-everything-is-ready) first. It makes the NPU compile the model, which
-otherwise delays the start of the first demo. The relay prints how long this *warm-up* took.
+why this order?
+* The three programs connect to each other in a fixed way:
+* The Pi's sender waits for the relay to connect to it. 
+* The relay, however, connects to the Pi only once the viewer has connected to the relay, so that no frame is sent before anyone can watch it.
 
 ## Demo 1: the full pipeline
 
@@ -93,7 +94,7 @@ Demo 3 is run exactly like Demo 2, with one change in the board's first window:
 PI_HOST=<Pi address> ./run_demo2.sh hw
 ```
 
-This runs the relay's normal path: VPU decoding, GPU scaling, the model on the NPU and VPU encoding. Its output is
+This runs the same video processing tasks as Demo 2, but with hardware offloading: VPU decoding, GPU scaling, the model on the NPU and VPU encoding. Its output is
 saved to `/tmp/demo2_hw.log`.
 
 ## Reading the load monitor
@@ -108,13 +109,10 @@ second, so the numbers stay steady while the screen updates.
 | NPU | The NPU's load, as reported by the same driver |
 | VPU decode / encode | Frames per second through the video decoder and encoder. The VPU has no load counter, so the monitor counts its frames instead |
 
-The GPU and NPU rows show **whether** a unit is working, not reliably how busy it is, so read them as "on" or "off"
-rather than as a percentage. The G2D has no load counter at all, and the monitor says so. If the GPU and NPU rows
-are missing, the debug file system is not mounted: run `mount -t debugfs none /sys/kernel/debug`.
-
-<!-- TODO(Roel): the old docs said the GPU/NPU rows "count idle cycles" (from your investigation); hw_monitor.py's
-     header says they are "the galcore driver's busy %". Decide which is right, fix the other, and say here what you
-     found and how. -->
+Notes & Tips: 
+* The GPU and NPU rows can only tell us if the GPU/NPU is being used, rather than an exact % utilisation, since they only count the number of cycles the units are idle. 
+* The G2D has no load counter at all, and the monitor says so. 
+* If the GPU and NPU rows are missing, the debug file system is not mounted: run `mount -t debugfs none /sys/kernel/debug`.
 
 ## Changing the frame loss
 
@@ -141,8 +139,3 @@ The "Without VFI" video on the VM must be made again with the same three values 
 | The relay says `running on CPU, NOT the NPU` | It did not find `/usr/lib/libvx_delegate.so`: the board is not running the project's image |
 | The stutter on the left does not match the right | The "Without VFI" video was made with other drop settings than the relay's. Make it again with the relay's values |
 | The board does not answer SSH | Its Wi-Fi did not connect. Use the serial console, as in [Join the network](prepare.md#join-the-network) |
-
-!!! warning "Run the right copy of the code"
-    If the board has more than one copy of the repository, running the relay from an older one runs an old relay
-    with an old model. Always start from `~/vfi/streaming/scripts`. The relay prints the model it loads
-    (`toy_unet_tflite: model vfi_unet.tflite`).
