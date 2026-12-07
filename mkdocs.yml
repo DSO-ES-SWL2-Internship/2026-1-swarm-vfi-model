@@ -1,4 +1,4 @@
-site_name: VFI on the i.MX 8M Plus
+site_name: Exploring Hardware Usage of i.MX 8M Plus
 site_description: Recovering lost video frames with a small neural network, and finding which part of the i.MX 8M Plus is best for which job.
 site_url: https://dso-es-swl2-internship.github.io/2026-1-swarm-vfi-model/
 repo_url: https://github.com/DSO-ES-SWL2-Internship/2026-1-swarm-vfi-model
@@ -58,12 +58,18 @@ extra_css:
 
 nav:
   - Home: index.md
-  - Get started:
-      - Demo Setup: setup.md
-      - Running Demo: run-the-demos.md
-  - Key Components:
-      - Machine Learning: ml-model.md
-      - Yocto Setup: yocto.md
-      - Application Development: develop-on-board.md
-      - The GStreamer pipeline: gstreamer-pipeline.md
-  - Tips: tips.md
+  - Design:
+      - The hardware: design/hardware.md
+      - Recovering lost frames: design/lost-frames.md
+      - The model: design/model.md
+      - The video pipeline: design/pipeline.md
+  - Demonstration:
+      - Overview: demo/overview.md
+      - Preparing the demos: demo/prepare.md
+      - Running the demos: demo/run.md
+  - Implementation:
+      - TensorFlow and TensorFlow Lite: implementation/tensorflow.md
+      - NPU inference: implementation/npu-inference.md
+      - GStreamer: implementation/gstreamer.md
+      - Yocto: implementation/yocto.md
+      - Measurement: implementation/measurement.md
