@@ -135,7 +135,7 @@ it links against exactly the libraries the board has, and nothing has to be inst
 
 #### 1. Build the SDK (once)
 
-Inside the Yocto build environment (see [Yocto: get a shell](yocto.md#get-a-shell-inside-the-build-environment)):
+Inside the Yocto build environment (see [Yocto: a shell inside the build environment](yocto.md#a-shell-inside-the-build-environment)):
 
 ```bash
 bitbake -k core-image-base -c populate_sdk

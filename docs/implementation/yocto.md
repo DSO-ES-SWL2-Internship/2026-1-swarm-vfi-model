@@ -60,31 +60,37 @@ The files that matter:
 | `yocto-builds/sources/meta-dso/` | **The project's own layer** |
 | `flash-sd.sh` | Writes the finished image to an SD card |
 
-!!! danger "Make sure `meta-dso` is in `myconf/bblayers.conf`"
-    `yocto-build.sh` copies `myconf/*` over the build's `conf/` folder on every build. If `myconf/bblayers.conf` does
-    not list `meta-dso`, the build **silently leaves out the project's layer**, and with it the Wi-Fi setup and the
-    device tree changes. Check that the file contains this line:
-
-    ```text
-    BBLAYERS += "${BSPDIR}/sources/meta-dso"
-    ```
-
-    The other layers in that file use `${BSPDIR}` too. Do not use an absolute path from your own machine.
-
-<!-- TODO(Roel): the copy of myconf/bblayers.conf in the imx-docker repo does not have this line yet (checked 7 Dec).
-     Add it to the repo, so a fresh clone builds the right image. -->
+!!! info "Edit the files in `myconf/`, not the build's `conf/`"
+    `yocto-build.sh` copies `myconf/*` over the build's `conf/` folder on every `./myrun.sh` build, so a change made
+    directly in `build_fsl-imx-xwayland/conf/` is lost on the next one. The layer list in `myconf/bblayers.conf` must
+    keep the project's layer: `BBLAYERS += "${BSPDIR}/sources/meta-dso"`.
 
 ## Build the image
 
+There are two ways to run a build:
+1. `./myrun.sh` does the whole job from start to finish, and is the one to use for a
+first build and whenever the settings in `myconf/` change. 
+2. A shell inside the container gives you `bitbake` to run
+yourself, which is quicker for building one recipe or the SDK, but skips some of the steps.
+
+### Method 1: The full build: `myrun.sh`
+
 ```bash
 ./mybuild.sh      # once: builds the Docker image
-./myrun.sh        # runs the Yocto build in the container; the first build takes hours
+./myrun.sh        # runs the full Yocto build in the container; the first build takes hours
 ```
+
+`myrun.sh` starts the container and runs `yocto-build.sh` in it, which does four things in order:
+
+1. **Fetches NXP's sources** for the release (`repo init` and `repo sync`), and brings them up to date on later runs.
+2. **Sets up the build folder**, `build_fsl-imx-xwayland/`, with NXP's setup script (`imx-setup-release.sh`).
+3. **Copies the project's settings** from `myconf/` over the build folder's `conf/`.
+4. **Builds the image** (`bitbake core-image-base`).
 
 Later builds are much faster, because BitBake reuses the results of everything that did not change (its *shared
 state cache*, or *sstate cache*).
 
-### Get a shell inside the build environment
+### Method 2: A shell inside the build environment
 
 To run `bitbake` yourself, for example to build a single recipe or the SDK, start the container with the same
 settings that `myrun.sh` uses. Without them, `docker-run.sh` falls back to other defaults (another distro, image and
@@ -95,14 +101,23 @@ DOCKER_WORKDIR=$(pwd)/yocto-builds MACHINE=imx8mpevk DISTRO=fsl-imx-xwayland IMA
     ./docker-run.sh 6.18.20-2.0.0
 ```
 
-Then, inside the container:
+The shell starts in `yocto-builds/`. Load the build environment, which also moves you into the build folder, and run
+BitBake:
 
 ```bash
 source sources/base/setup-environment build_fsl-imx-xwayland
 bitbake core-image-base
 ```
 
-The finished image is in `tmp/deploy/images/imx8mpevk/`. The file you want is
+This route only does step 4 of the full build: it neither fetches the sources nor copies `myconf/`, and it uses the
+build folder exactly as the last build left it. It therefore needs at least one `./myrun.sh` build first. If you have
+changed a file in `myconf/` since that build, copy the settings across before running BitBake:
+
+```bash
+cp ../myconf/* conf/
+```
+
+Either way, the finished image is in `build_fsl-imx-xwayland/tmp/deploy/images/imx8mpevk/`. The file you want is
 `core-image-base-imx8mpevk.rootfs.wic.zst`.
 
 ### Flash the image
@@ -143,6 +158,7 @@ The project adds these packages, grouped by purpose:
 | Wi-Fi | `kernel-module-nxp-wlan`, `kernel-module-mwifiex`, `kernel-module-mwifiex-pcie`, `linux-firmware-nxp8997-sdio`, `linux-firmware-pcie8997`, `wpa-supplicant` (see Part 2) |
 | Networking | `openssh` (through `EXTRA_IMAGE_FEATURES`), `net-tools`, `avahi-daemon`, `avahi-libnss-mdns`, `iperf3` |
 | Development and debugging | `git`, `ca-certificates`, `vim`, `gdbserver`, `htop`, `rsync`, `sysstat`, `perf`, and `package-management` (through `EXTRA_IMAGE_FEATURES`) |
+| Measurement | `nnshark` (a GStreamer tracer that reports the load of the G2D, the 3D GPU and the NPU), tested but not used at the end|
 | Earlier experiments | `onnxruntime`, and `nnstreamer` with its TFLite, Python and query packages. Neither is used by the relay |
 
 <!-- TODO(Roel): decide whether to keep onnxruntime and nnstreamer in local.conf (they make the build longer); if you
@@ -210,8 +226,6 @@ Put your own values in before you build. On a board that is already running, the
     and do not commit them. A password that was committed once stays in the git history, so change the password
     itself if that happens.
 
-<!-- TODO(Roel): the imx-docker repo still has the real SSID and password in this file. Change the network password,
-     and commit a placeholder version. Also check scan_ssid=1 matches the file. -->
 
 ## Part 3: the device tree and the Cortex-M7
 
