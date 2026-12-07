@@ -2,23 +2,27 @@
 
 !!! abstract "What this page covers"
     This page introduces the processing units of the i.MX 8M Plus and the idea that the whole project is built
-    around: give each part of the application to the unit that was designed for it. The other design pages build on
-    this one, so it is the place to start.
+    around: give each part of the application to the hardware unit that was designed for it.
 
 ## The problem: one CPU for every job
 
-A video application does several kinds of heavy, repetitive work: it decodes compressed video, resizes every frame,
-runs a neural network on the frames, and compresses the result again. The board's CPU, four Arm Cortex-A53 cores,
-can do all of it in software. The CPU is general-purpose, though, so each of these jobs takes it far more effort than
-it would take hardware built for that one job, and all of them compete for the same four cores as Linux and the
-application itself.
+The video application carries out various heavy, repetitive tasks, such as  decoding compressed video, resizing every frame,
+running the frames through a neural network, and compressing (i.e. encoding) the result again. 
+
+While it is possible to run all of them on software, i.e. on the CPU (the 4 Arm Cortex A-53 cores), it is not ideal as it will run slow and inefficiently. This is because the CPU is a general-purpose purpose, as opposed to the other hardware units that are specialised to run the various tasks in a fast and efficient manner.
+
+As seen in the demos, the problem with forcing all these tasks onto the CPU is that:
+* Running everything on the CPU is slow. In our video application, the output video is hardly able to keep up with a real-time 24 fps video stream.
+* These tasks would compete for CPU resources with Linux and other applications that we might want to run.
 
 ## The idea: offloading to specialised units
 
 The i.MX 8M Plus is a system-on-chip (SoC): a single chip that holds the CPU and several specialised processing units,
-all sharing the same memory through an interconnect. Moving a job from the CPU to a unit designed for it is called
-**offloading**. A specialised unit does its job with less effort than the CPU, and every job it takes over leaves the
-CPU free for the work that only the CPU can do, such as running Linux and the application's own logic.
+all sharing the same memory through an interconnect. 
+
+Rather than running all of the tasks on the CPU, we **offload** them, which means to move a job from the CPU to the specialised hardware units.
+
+Through offloading, we are able to run the program faster, and also free up CPU resources, so that it can be used to run Linux, the core application logic, and other applications that we might want to put run as well.
 
 <div class="diagram" markdown="0">
 --8<-- "assets/diagrams/soc.svg"
@@ -36,22 +40,22 @@ CPU free for the work that only the CPU can do, such as running Linux and the ap
 
 Every unit shares one DRAM (32-bit LPDDR4-4000 or DDR4-3200, up to 8 GB, with inline ECC), which the interconnect
 (the Network-on-Chip, NoC) connects to all of them. The chip also has a Cortex-M7 microcontroller core and a HiFi 4
-DSP, which this project does not use. The specifications come from NXP's i.MX 8M Plus fact sheet, datasheet and
+DSP, which this project does not use. 
+
+The specifications come from NXP's i.MX 8M Plus fact sheet, datasheet and
 Machine Learning User's Guide (UG10166); see the
 [credits](https://github.com/DSO-ES-SWL2-Internship/2026-1-swarm-vfi-model#credits-and-references).
 
 ## The NPU, the focus of the project
 
 The NPU is the unit built for neural network inference, and running the project's model on it is the main goal.
-Three properties of the NPU shape the design of the model and of the application around it:
+
+Two properties of the NPU guide the design of the model and of the application around it:
 
 - **It computes in fixed point only.** The NPU works with whole numbers (INT8 or INT16), not floating-point numbers.
   A model has to be *quantised* before it can run there: its values are stored as 8-bit integers together with a
   scale that maps them back to real numbers. Any operation left in floating point falls back to the CPU.
-- **It is optimised for one scale per layer.** Quantisation can use one scale for a whole layer (*per-tensor*) or
-  one for each output channel (*per-channel*). NXP recommends per-tensor for this NPU, so the project's model uses it.
-- **It compiles the network on the first run.** The first time a model runs, the NPU's software compiles it into
-  commands for the hardware, so the first inference is slow. The compiled result can be cached for later runs.
+- **Only some operations are supported.** The NPU is only able to run and accelerate a select set of operators, as outlined in [this list](https://github.com/nxp-imx/ethos-u-vela/blob/lf-6.12.3_1.0.0/SUPPORTED_OPS.md). When attempting to run a model on the NPU with operators outside of this list, the model inference will 'fallback' to using the CPU.
 
 [The model](model.md) explains how these constraints shaped the network.
 
@@ -73,10 +77,6 @@ point of the second and third demos (see the [demonstration overview](../demo/ov
 
 ## Limitations
 
-- **Offloading moves the computing, not the memory traffic.** All units share one DRAM, so a frame that passes from
-  unit to unit is still read and written in the same memory.
-- **A unit helps only if the software can use it.** The NPU runs only the operations that its compiler supports,
-  and an unsupported or floating-point operation falls back to the CPU without an error.
 - **Offloading one step speeds up the whole only if that step was the slowest.** [The video pipeline](pipeline.md)
   explains why.
 

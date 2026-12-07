@@ -36,38 +36,39 @@ Each step runs on the unit that suits it, as described in [The hardware](hardwar
 
 A pipeline step normally takes one frame in and gives one frame out. The recovery step does not fit that pattern: it
 needs two frames at once (the frames on either side of a gap), and it sometimes gives out more frames than it
-received. The relay is therefore built as **two pipelines with the application in between**. The first pipeline
-receives, decodes and scales, and hands each frame to the application. The application drops frames, fills the gaps
-with the model, and hands the frames in order to the second pipeline, which encodes and sends them. Between the two
+received. 
+
+The relay is therefore built as **two pipelines with the application in between**. 
+- The first pipeline
+receives, decodes and scales, and hands each frame to the application. 
+- The application drops frames, fills the gaps
+with the model, and hands the frames in order to the second pipeline.
+- The second pipeline encodes and sends them. Between the two
 pipelines the application is free to do whatever it needs.
 
-### Steps that work side by side
+### Running the Steps in Parallel
 
 If one thread of execution runs every step, each frame has to go through all the steps before the next frame can
-start, and the time per frame is the sum of the times of all the steps. If instead every step gets its own thread,
+start, and the time per frame is the sum of the times of all the steps. 
+
+If instead every step gets its own thread,
 with a small buffer (a *queue*) between neighbouring steps, the steps work on different frames at the same time. This
 is the same idea as an assembly line: once the line is full, a finished frame comes out every time the **slowest**
 step finishes one.
+
+The diagram below illustrates the difference in per-step and overall processing time without (above) and with (below) the queues inserted between tasks. *Note that the time taken for each step are not accurate and are just for illustration.*
 
 <div class="diagram" markdown="0">
 --8<-- "assets/diagrams/threads-queues.svg"
 </div>
 
-Both timelines use the same time scale; the length of each step is only an illustration. This is also the idea
-behind the offloading: moving a step to faster hardware speeds up the pipeline only if that step was the slowest one.
-
 ### Keeping the decoder's colour format
 
 The decoder gives out frames in a YUV format, in which the brightness (Y) is stored separately from the colour (U and
-V). The brightness on its own is exactly the grey image the model needs. The scaling step therefore keeps the YUV
-format, so that taking the grey image afterwards is a plain copy of the brightness, with no colour arithmetic.
+V). 
 
-### A container made for streaming
-
-Compressed video has to be wrapped in a *container* that says where each frame starts and ends. Video files usually
-use MP4, which keeps its index of the frames in one place, so a player needs that index before it can play anything.
-The relay receives and sends **MPEG transport stream** (MPEG-TS) instead: a container made of small packets, each with
-its own sync marker, so a receiver can start reading anywhere in a continuous network stream.
+The brightness plane on its own represents exactly the grey image the model needs. The scaling step therefore keeps the YUV
+format, so that taking the grey image afterwards is a plain copy of the brightness.
 
 ### Sending at the video's own pace
 
@@ -81,8 +82,8 @@ frames, instead of collecting frames without limit.
   has to be converted first.
 - **The output is grey and small.** The pipeline sends on the model's own 448×256 grey frames, not the full-colour
   video it received.
-- **The network connections use TCP**, which resends lost data rather than losing it. The real loss of a multi-hop
-  network is not reproduced; the loss is simulated inside the pipeline (see
+- **The network connections use TCP**. This protocol guarantees that the data is sent, and in the correct order. This is a limitation for two reasons: This is not representative of more realistic use cases, where UDP might be used instead. Additionally, and similarly, the real loss of a multi-hop
+  network is not reproduced. In our setup, the loss is simulated inside the pipeline (see
   [Recovering lost frames](lost-frames.md#limitations)).
 
 !!! info "Implemented with"
