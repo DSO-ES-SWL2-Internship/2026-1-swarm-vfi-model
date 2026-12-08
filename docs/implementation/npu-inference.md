@@ -1,26 +1,25 @@
 # NPU inference: running the model on the NPU
 
-!!! info "Implements"
+!!! info "What part of the design this implements"
     [The hardware](../design/hardware.md#the-npu-the-focus-of-the-project): the NPU's part of the work, and
     [The model](../design/model.md) as it runs on the board.
 
 !!! abstract "What this page covers"
     Once the model is exported as a `.tflite` file ([TensorFlow and TensorFlow Lite](tensorflow.md)), an application
     on the board has to load it and route its work to the NPU. This page describes the software that does that, what
-    any such application has to do, and three ways to build one and get it onto the board: a Python script, a C++
-    program built with the SDK, and a Yocto recipe.
+    any such application has to do, and three ways to build the application.
 
-## The tools
+## Tools and Libraries
 
-Three pieces of software stand between an application and the NPU. All three are part of the board's Linux image
+Three pieces of libraries are used so that the application is able to run the model's inference, and to request for this inference to run on the NPU. All three are part of the board's Linux image
 (see [Yocto](yocto.md)):
 
-1. **The TensorFlow Lite runtime** loads a `.tflite` model and runs it. Python programs use it through the
+1. *Running model inference:* **The TensorFlow Lite runtime** loads a `.tflite` model and runs it. Python programs use it through the
    `tflite_runtime` package, and C++ programs through its C++ library.
-2. **NXP's VX delegate**, `/usr/lib/libvx_delegate.so`. A *delegate* is a TFLite plug-in that takes over the parts of
+2. *Using the NPU:* **NXP's VX delegate**, `/usr/lib/libvx_delegate.so`. A *delegate* is a TFLite plug-in that takes over the parts of
    a model that some other hardware can run. The VX delegate hands the model to the NPU; without it, the runtime runs
    the model on the CPU.
-3. **TIM-VX**, the library underneath the delegate that compiles the model's operations into commands for the NPU.
+3. *Delegate's "backend":* **TIM-VX**, the library underneath the delegate that compiles the model's operations into commands for the NPU.
 
 ## What an application does
 
@@ -33,7 +32,7 @@ Whether it is written in Python or in C++, an application that uses the NPU goes
 | **Run** | Copy the input in, run the model (*invoke*), and read the output |
 | **Check** | Compare the time against your budget (for 24 fps video, well under 41.7 ms per frame) |
 
-The VX delegate is not linked into the program. It is loaded **by its path, when the program runs**. In the examples
+The VX delegate is not linked into the program. Rather, it is loaded **by its path, when the program runs**. In the examples
 below, `frames` is the model's input: two grey 448×256 frames, already shifted by the input's zero point to INT8 and
 stacked as two channels, as the relay does it (see [GStreamer: the middle](gstreamer.md#the-middle-python)).
 
@@ -43,6 +42,7 @@ stacked as two channels, as the relay does it (see [GStreamer: the middle](gstre
     import numpy as np
     from tflite_runtime.interpreter import Interpreter, load_delegate
 
+    # Setup: Prepare the model interpreter and VX delegate
     vx = load_delegate("/usr/lib/libvx_delegate.so")
     interp = Interpreter(model_path="vfi_unet.tflite", experimental_delegates=[vx])
     interp.allocate_tensors()
@@ -67,11 +67,13 @@ stacked as two channels, as the relay does it (see [GStreamer: the middle](gstre
     #include "tensorflow/lite/kernels/register.h"
     #include "tensorflow/lite/delegates/external/external_delegate.h"
 
+    // Setup: Prepare the model interpreter
     auto model = tflite::FlatBufferModel::BuildFromFile("vfi_unet.tflite");
     tflite::ops::builtin::BuiltinOpResolver resolver;
     std::unique_ptr<tflite::Interpreter> interp;
     tflite::InterpreterBuilder(*model, resolver)(&interp);
 
+    // Setup: Prepare the VX Delegate
     auto opts = TfLiteExternalDelegateOptionsDefault("/usr/lib/libvx_delegate.so");
     interp->ModifyGraphWithDelegate(TfLiteExternalDelegateCreate(&opts));
     interp->AllocateTensors();
@@ -86,15 +88,6 @@ stacked as two channels, as the relay does it (see [GStreamer: the middle](gstre
     interp->Invoke();
     int8_t* result = interp->typed_output_tensor<int8_t>(0);
     ```
-
-!!! warning "Nothing tells you when the NPU is not used"
-    If the delegate cannot take an operation, for example a floating-point one or one that TIM-VX cannot compile, the
-    runtime quietly runs it on the CPU. The program still works, only much more slowly. Check the delegate's
-    messages when the model loads, and time the inference ([Measurement](measurement.md#timing-a-model)). The relay
-    prints which one it uses when it starts: `running on the NPU (vx_delegate)` or a warning that it runs on the CPU.
-
-<!-- TODO(Roel): quote the line the VX delegate itself prints when it takes the model (paste it from a board run), so
-     the reader knows what to look for in their own program. -->
 
 ## Ways to build an application
 
@@ -122,16 +115,20 @@ A Python script needs no build step, and the Python example above is the core of
    ssh root@<board address> python3 my_app.py
    ```
 
-The relay (`streaming/scripts/relay.py`) is a larger example of the same thing: it loads the model with the delegate,
-warms it up, and calls it for every missing frame. A script can use only the Python packages that the image contains;
-to add one, add it to the image ([Yocto: add ready-made packages](yocto.md#part-1-add-ready-made-packages)).
+The relay (`streaming/scripts/relay.py`) is a Python application that is the equivalent of `my_app.py`: it loads the model with the delegate,
+warms it up, and calls it for every missing frame. 
+
+Remember that, if you want to use a library, you must make sure that it is inside the image, or at least installed afterwards. To see how you can integrate a library into the image, you can see [Yocto: add ready-made packages](yocto.md#part-1-add-ready-made-packages).
 
 ### Method 2: C++ with the SDK
 
-A C++ program has to be compiled for the board's Arm processor, and that is done on the VM with a *cross-compiler*: a
-compiler that runs on one kind of processor and produces programs for another. The **SDK** bundles the cross-compiler
-with a copy of the board's libraries and headers (TFLite 2.19 and the VX delegate among them), so a program built with
-it links against exactly the libraries the board has, and nothing has to be installed on the board.
+The 2nd and 3rd method involves building the application in C++, rather than in Python. Method 2 involves compiling the C++ code in the development machine (the VM) but for running on the i.MX8. This is known as **cross-compiling**.
+
+For development of programs for the i.MX8, and with the libraries that you intend to use, you can use Yocto Bitbake (see [Yocto Bitbake](./yocto.md)) to get the **SDK**. This SDK comes with the cross-compiler and
+with a copy of the board's libraries and headers (TFLite 2.19 and the VX delegate among them). This all-in-one 'package' means that a program built with
+it links against exactly the libraries the board has.
+
+!!! info "Why cross-compile?" The CPU on your laptop is much more powerful than the CPU on the i.MX 8M Plus, so compiling programs on the laptop would be much faster. Furthermore, there is typically much more storage on the laptop than there is on the SD card, so there is more space to fit a large compiler. Since we are compiling programs for the i.MX8 but on the laptop (each with their own different architectures), we need a cross-compiler to bridge this architectural gap.
 
 #### 1. Build the SDK (once)
 
@@ -141,13 +138,17 @@ Inside the Yocto build environment (see [Yocto: a shell inside the build environ
 bitbake -k core-image-base -c populate_sdk
 ```
 
-`-c populate_sdk` builds the SDK instead of the image, and `-k` makes BitBake carry on with everything it can when one
-task fails, so that a single failure does not hide the others. The result is an installer of about 2 GB in
+- `-c populate_sdk` builds the SDK instead of the image
+
+- `-k` makes BitBake carry on with everything it can when one
+task fails, so that a single failure does not hide the others. 
+
+The result is an installer of about 2 GB in
 `tmp/deploy/sdk/`, named like
 `fsl-imx-xwayland-glibc-x86_64-core-image-base-armv8a-imx8mpevk-toolchain-6.18-wrynose.sh`. It is made from the same
 image recipe as the board's image, so its libraries match the board's.
 
-#### 2. Install it (once)
+#### 2. Install the SDK (once)
 
 ```bash
 ./fsl-imx-xwayland-glibc-x86_64-core-image-base-armv8a-imx8mpevk-toolchain-6.18-wrynose.sh -d ~/sdk/imx8mp
@@ -161,7 +162,7 @@ echo $CXX      # aarch64-poky-linux-g++ ... --sysroot=...
 which cmake    # a path under ~/sdk/imx8mp
 ```
 
-#### 3. Build
+#### 3. Build your program
 
 The example program in `model/cpp/npu_infer_test` finds TFLite through its pkg-config file:
 
@@ -187,7 +188,7 @@ The `file` command is the quickest way to confirm that the program was built for
 
 #### 4. Copy and run
 
-The program reads the model at run time, so copy both:
+The program reads the model at run time, so copy both the model and the program:
 
 ```bash
 scp build/npu_infer_test ../../../artifacts/vfi_unet.tflite root@<board address>:~/
@@ -199,9 +200,13 @@ The program is small (about 215 KB), because it is linked dynamically: it uses t
 
 ### Method 3: a Yocto recipe
 
-Here you write a recipe that tells BitBake how to build your program. BitBake then cross-compiles and packages it, and
+This 3rd method, much like the 2nd method, makes use of a C++ application. Unlike Method 2 (compiling the program by itself and copying it over to the board, separate from the image), Method 3 integrates the application into the Linux image itself. In other words, the image comes with the application inside.
+
+To achieve this, you write a recipe that tells BitBake how to build your program. BitBake then cross-compiles and packages it, and
 the package goes into the image. The program is then tracked and versioned with the image, and its dependencies are
-handled for you, which suits a finished program. The price is a rebuild and a fresh SD card for every change, which
+handled for you, which suits a finished program. 
+
+The disadvantage is that every time you want to make a change, it is a rebuild and a fresh SD card, which
 makes it a poor fit for day-to-day development. [Yocto](yocto.md) explains how recipes and layers work.
 
 ## Moving files to and from the board
@@ -217,7 +222,7 @@ makes it a poor fit for day-to-day development. [Yocto](yocto.md) explains how r
 | What you see | Why, and what to do |
 | --- | --- |
 | The first inference takes a long time | The NPU is compiling the model. This is normal, and happens again after every model change. The relay caches the compiled model in `artifacts/vx_cache/` |
-| The model runs, but at CPU speed | Either the delegate was not loaded (check that `/usr/lib/libvx_delegate.so` exists and that the program loads it), or the model contains floating-point operations. Export it again with `export_tflite.py` ([the export rules](tensorflow.md#export-it-for-the-npu)) |
+| The model runs, but at CPU speed (slow) | Either the delegate was not loaded (check that `/usr/lib/libvx_delegate.so` exists and that the program loads it), or the model contains floating-point operations. Export it again with `export_tflite.py` ([the export rules](tensorflow.md#export-it-for-the-npu)) |
 | `Setup node STACK fail` | The model has a flexible batch size. Export it again with the batch fixed at 1 |
 
 !!! tip "Next"

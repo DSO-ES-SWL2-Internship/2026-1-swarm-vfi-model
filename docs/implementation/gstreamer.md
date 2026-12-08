@@ -1,6 +1,6 @@
 # GStreamer: building the pipeline
 
-!!! info "Implements"
+!!! info "What part of the design this implements"
     [The video pipeline](../design/pipeline.md), and the frame dropping and gap filling of
     [Recovering lost frames](../design/lost-frames.md).
 
@@ -10,17 +10,18 @@
     and which options change the relay's behaviour. You do not need it to run the demos, but you do need it to change
     what the relay does.
 
-## The tool
+## Tools and Libaries
 
-**GStreamer** is a library for building media pipelines out of small pieces called **elements**. Each element does
+**GStreamer** is a library for building media pipelines out of small pieces called **elements**. 
+* Each element does
 one job, such as reading a network stream, decoding video or scaling a frame, and passes **buffers** (here, video
-frames or pieces of the stream) to the next element. You describe the chain of elements, and GStreamer moves the data
+frames or pieces of the stream) to the next element. 
+* To create a video processing pipeline, you describe the chain of elements (in code), and GStreamer moves the data
 through it. Two neighbouring elements agree on the format of the data they exchange, such as `GRAY8` at 448×256
 pixels; this description of a format is called the **caps** (short for capabilities).
-
-GStreamer comes with elements that do their work on the CPU, and NXP adds elements that use the board's hardware:
+* GStreamer comes with elements that do their work on the CPU. If you want to make use of the hardware, NXP adds its own set of elements that use the board's hardware:
 `vpudec` and `vpuenc_h264` use the VPU, and `imxvideoconvert_ocl` uses the GPU through OpenCL. Swapping one element
-for another is how the relay moves a step between the CPU and a hardware unit.
+for another is how the relay on the i.MX8 switches a step between the CPU and a hardware unit.
 
 ## Two pipelines, joined by Python
 
@@ -46,21 +47,25 @@ arm B.
 | `videoconvert` | Takes the brightness (Y) plane as a grey image (`GRAY8`) | The model works on grey frames. The scaler kept the YUV format, so this is a copy, with no colour arithmetic |
 | `appsink` | Hands each frame to Python | The way out of arm A |
 
+
+Some notes about the exact implementation follow:
+
 ### The scaler keeps the YUV format
 
-The model takes grey frames in video range (16–235), and that is exactly the brightness (Y) plane of the decoder's
-YUV output. `imxvideoconvert_ocl` scales in the decoder's own NV12 format (NV12 in, NV12 out), so the `videoconvert`
+As discussed in the [design](../design/pipeline.md#keeping-the-decoders-colour-format), the decoder outputs frames in YUV format, to be fed through the scaler and into the model. This scaler will retain this YUV format, and the model is trained for and uses the brightness (Y) plane. 
+
+`imxvideoconvert_ocl` (GPU scaler) scales in the decoder's own NV12 format (NV12 in, NV12 out), so the `videoconvert` (CPU scaler)
 after it only has to copy the Y plane, with no colour conversion and no range conversion.
 
 ### Cropping is needed only for the CPU scaler on VPU frames
 
 The VPU decoder **pads its frames** to a multiple of 16 pixels (for 480p video, from 854 to 864 columns) and marks the
-real picture with crop information. Only the VPU decoder does this: `avdec_h264` gives out frames at their true size.
+real picture with crop information. Only the VPU decoder does this: `avdec_h264` (CPU decoder) gives out frames at their true size.
 
 - The **GPU scaler follows the crop information**, so it needs nothing extra.
 - The **CPU scaler (`videoscale`) ignores it**, and would scale the padding into the picture. For the CPU scaler, the
-  relay therefore puts a `videocrop` in front of it and sets it when the first frame arrives, from the difference
-  between the decoder's frame size and the stream's real picture size. With the CPU decoder the difference is zero,
+  relay therefore inserts a `videocrop` in front of it and sets it when the first frame arrives, from the difference
+  between the decoder's frame size and the stream's real picture size. This would define how much the `videocrop` element would crop. With the VPU decoder, this would crop out the extra padding. With the CPU decoder the difference is zero,
   and the crop does nothing.
 
 | Decoder | Scaler | Crop |
@@ -86,11 +91,6 @@ every frame that reaches the `appsink`. It implements the steps described in
    the model as the midpoint of two frames that already exist, and gets the timestamp of its own place in the gap.
 4. **Push everything in order** into arm B's `appsrc`: first the predicted frames, then the kept frame.
 
-Each call to the model starts from two `uint8` frames. The relay shifts them by the model's input zero point to make
-INT8 values, stacks them as the model's two input channels, and runs the model on the NPU. It then turns the INT8
-output back into pixel values through a 256-entry lookup table. [The export rules](tensorflow.md#export-it-for-the-npu)
-explain why this needs no floating-point arithmetic.
-
 ## Arm B: encode and send
 
 | Element | What it does | Why |
@@ -113,7 +113,7 @@ timestamps collide on its 25 fps grid. The relay therefore reads the frame rate 
 A GStreamer pipeline runs in one thread unless something splits it, and a `queue` element does exactly that:
 everything after a `queue` runs in a thread of its own. With the queues, decoding, scaling and the model each work on
 a different frame at the same time, as described in
-[Steps that work side by side](../design/pipeline.md#steps-that-work-side-by-side).
+[Steps that work side by side](../design/pipeline.md#running-the-steps-in-parallel).
 
 The `appsrc` already hands frames to arm B on its own thread, so the model and the encoder run on different threads
 even without the queues (`--no-queues`). The relay's statistics line reports this as `shared_thread: false`.

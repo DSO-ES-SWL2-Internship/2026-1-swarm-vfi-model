@@ -1,6 +1,6 @@
 # Yocto: building the board's Linux image
 
-!!! info "Implements"
+!!! info "What part of the design this implements"
     The environment that every part of the [video pipeline](../design/pipeline.md) runs in: the Linux system on the
     board, with the drivers and libraries for the NPU, the VPU and the GPU.
 
@@ -14,10 +14,10 @@ The build files live in a separate repository,
 [2026-1-swarm-imx8-docker](https://github.com/DSO-ES-SWL2-Internship/2026-1-swarm-imx8-docker) (called *imx-docker*
 below). This page describes what is in it.
 
-## The tool
+## Tools: Yocto Bitbake
 
 Yocto does not give you a Linux image. It gives you a tool that **builds** one, for your board and to your
-specification, from source code. A few words come up all the time:
+specification, from source code. Some of the important words/terms to learn about:
 
 | Word | What it is |
 | --- | --- |
@@ -49,7 +49,7 @@ git clone https://github.com/DSO-ES-SWL2-Internship/2026-1-swarm-imx8-docker.git
 cd imx-docker
 ```
 
-The files that matter:
+The files that are important for the project's custom image:
 
 | File | What it does |
 | --- | --- |
@@ -88,7 +88,7 @@ yourself, which is quicker for building one recipe or the SDK, but skips some of
 4. **Builds the image** (`bitbake core-image-base`).
 
 Later builds are much faster, because BitBake reuses the results of everything that did not change (its *shared
-state cache*, or *sstate cache*).
+state cache*, or *sstate cache*). This is known as incremental builds.
 
 ### Method 2: A shell inside the build environment
 
@@ -109,7 +109,7 @@ source sources/base/setup-environment build_fsl-imx-xwayland
 bitbake core-image-base
 ```
 
-This route only does step 4 of the full build: it neither fetches the sources nor copies `myconf/`, and it uses the
+This route only does step 4 of the full build (i.e. the build itself). It neither fetches the sources nor copies `myconf/`, and it uses the
 build folder exactly as the last build left it. It therefore needs at least one `./myrun.sh` build first. If you have
 changed a file in `myconf/` since that build, copy the settings across before running BitBake:
 
@@ -124,6 +124,8 @@ Either way, the finished image is in `build_fsl-imx-xwayland/tmp/deploy/images/i
 
 Writing the image to an SD card erases the card, so **check the device name first** with `lsblk`, and use the whole
 disk (for example `/dev/sdb`), not a partition (`/dev/sdb1`). Writing to the wrong disk destroys its contents.
+
+Quick check: You can run `lsblk` with and without the SD card plug in. The device/partitions that show up only with the SD card plugged in are the ones for the SD card.
 
 ```bash
 ./flash-sd.sh -n /dev/sdX      # dry run: does all the checks and writes nothing
@@ -159,31 +161,34 @@ The project adds these packages, grouped by purpose:
 | Networking | `openssh` (through `EXTRA_IMAGE_FEATURES`), `net-tools`, `avahi-daemon`, `avahi-libnss-mdns`, `iperf3` |
 | Development and debugging | `git`, `ca-certificates`, `vim`, `gdbserver`, `htop`, `rsync`, `sysstat`, `perf`, and `package-management` (through `EXTRA_IMAGE_FEATURES`) |
 | Measurement | `nnshark` (a GStreamer tracer that reports the load of the G2D, the 3D GPU and the NPU), tested but not used at the end|
-| Earlier experiments | `onnxruntime`, and `nnstreamer` with its TFLite, Python and query packages. Neither is used by the relay |
-
-<!-- TODO(Roel): decide whether to keep onnxruntime and nnstreamer in local.conf (they make the build longer); if you
-     remove them, remove the last row. -->
 
 **To add a package:** find its recipe name (`bitbake -s | grep <name>`), add it to `IMAGE_INSTALL:append`, build the
 image, and write it to the SD card again.
 
-## Part 2: a custom recipe: Wi-Fi
+## Part 2: a custom recipe: Wi-Fi connectivity example
 
-NXP's image cannot know how *this* board should join *this* network. That needs changes that no ready-made package
-can make: a kernel option, a boot setting, and some configuration files. It is a good example of customising with a
-layer of your own, and everything below is in `meta-dso`.
+If you want to add a custom recipe, so that you can have your own custom programs or configurations built into the image, you can refer to this part of the guide below. This will walk through how to build a custom recipe, with custom Wi-Fi connectivity as a worked example:
+
+NXP's barebones image cannot know how *this* board should join *this* network. That needs changes cannot be done through a ready-made package. As such, you need to have a custom recipe. In this example, you would need a kernel option, a boot setting, and some configuration files. This recipe lives in the `meta-dso` layer.
 
 ### The pattern
 
 Every customisation in `meta-dso` is a **bbappend** that does the same four things:
 
 ```text
-FILESEXTRAPATHS:prepend := "${THISDIR}/files:"     # 1. look for files next to this recipe
-SRC_URI += "file://mlan0.network"                   # 2. add our file to the recipe's sources
-do_install:append() {                               # 3. after the normal install, also put it in the image
+ # 1. look for files next to this recipe
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"    
+           
+# 2. add our file to the recipe's sources
+SRC_URI += "file://mlan0.network"        
+
+# 3. after the normal install, also put it in the image
+do_install:append() {                                   
     install -D -m0644 ${UNPACKDIR}/mlan0.network ${D}${systemd_unitdir}/network/25-mlan0.network
 }
-FILES:${PN} += "${systemd_unitdir}/network/25-mlan0.network"    # 4. tell the packager it belongs here
+
+# 4. tell the package manager it belongs here
+FILES:${PN} += "${systemd_unitdir}/network/25-mlan0.network"
 ```
 
 The last line is easy to forget, and without it the file is built but never ends up in the package.
@@ -248,8 +253,7 @@ combines the two:
 
 Both U-Boot changes are made by patching U-Boot's source before it is built (`do_configure:prepend`), so they are part
 of U-Boot's built-in defaults. A U-Boot setting changed by hand on the board (`setenv`, `saveenv`) would be lost
-whenever the card is written again; patching the recipe makes the fix part of every build. That is the general lesson
-for a bbappend: **fix the cause in the recipe**, rather than the symptom on the board.
+whenever the card is written again; patching the recipe makes the fix part of every build. *In general, things you change when the board is powered on live only as long as the image lives. If you flash a new image, then whatever changes you make in the U-Boot or with programs on the board won't be remembered.*
 
 ### Smaller customisations
 
