@@ -13,7 +13,8 @@
 #
 # What each number is:
 #   CPU   busy % per core from /proc/stat (the counters top/htop read); includes this script (~1%).
-#   GPU   gc/load core 0, NPU = core 1: the galcore driver's busy %.
+#   GPU   gc/load core 0, NPU = core 1: the galcore driver's load figure. It counts the unit's idle
+#         cycles, so read it as working / not working, not as an exact busy %.
 #   VPU   no busy % exists; hantrodec (G1 decoder) and hx280enc (VC8000E encoder) interrupts per
 #         second, divided by IRQS_PER_FRAME = frames per second.
 #   G2D   has no load counter at all (gc/load stays at 0% while it scales), so it isn't shown.
