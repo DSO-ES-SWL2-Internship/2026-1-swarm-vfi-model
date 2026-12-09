@@ -1,4 +1,4 @@
-# Measurement: evaluating the setup
+# Measurement: Evaluating the Setup
 
 !!! info "What part of the design this implements"
     The checks behind [The hardware](../design/hardware.md) and [The video pipeline](../design/pipeline.md). We are evaluating the setup for various metrics: performance (how fast the setup runs) and hardware utilisation (how much of each resource the setup uses). 
@@ -9,7 +9,7 @@
     pipeline one change at a time. It describes how to run them and how to read their output.
     The model's accuracy was described in the [TensorFlow page](./tensorflow.md#evaluate-the-models-accuracy), so it is not covered here.
 
-## Working practices
+## Working Practices
 
 A few good habits when doing the measurements:
 
@@ -20,7 +20,7 @@ A few good habits when doing the measurements:
 - **Write down the settings with every number.** Frames per second mean little without the resolution, the delegate
   and the number of threads.
 
-## Watching the hardware live
+## Watching the Hardware Live
 
 `streaming/scripts/hw_monitor.py` shows the load on every unit in one screen, next to any running pipeline. It only
 reads counters, so it does not disturb what it watches:
@@ -42,7 +42,7 @@ The monitor's figures have limitations that are worth knowing before you read to
   them as frames per second.
 - **The G2D has no load counter at all**, so its work cannot be seen.
 
-## Timing a model
+## Timing a Model
 
 TensorFlow Lite includes a benchmark tool on the board, `benchmark_model`. It is the quickest way to time a model on
 each unit:
@@ -69,7 +69,7 @@ USE_GPU_INFERENCE=1 $B --graph=$M --num_runs=3 --warmup_runs=1 \
 Read the `Inference (avg)` figure, in microseconds. The warm-up runs keep the NPU's one-off compiling out of the
 average. 
 
-Note: The tool feeds the model random input, but this is okay for timing a convolutional network, since the inference speed is data indepedent:  it does
+Note: The tool feeds the model random input, but this is okay for timing a convolutional network, since the inference speed is data independent: it does
 the same amount of work whatever the pixel values are. 
 
 Note: The GPU command uses fewer runs because each run takes much
@@ -78,7 +78,7 @@ longer there.
 `model/experiments/benchmarks/benchmark_backends.sh` runs the same three backends over one or more models and writes
 a table of the average times to `outputs/benchmarks/`.
 
-## Timing the relay
+## Timing the Relay
 
 When the relay finishes, it prints a `relay_stats` line: the time from the first to the last encoded frame (leaving
 out start-up and the NPU's warm-up), the CPU time used by the relay and by the whole board over the same span, and the
@@ -99,7 +99,7 @@ and finally the VPU encoder), each without and with the queues, and tabulates th
 python3 streaming/experiments/relay_bench.py      # on the board; --repeats N, --match TEXT
 ```
 
-## Timing the pipeline without the model
+## Timing the Pipeline Without the Model
 
 These scripts in `streaming/experiments/` look at the video steps on their own. They are one-off investigations,
 kept so that a measurement can be repeated; the demo does not use them. Run them on the board unless noted.
@@ -116,7 +116,7 @@ The `README.md` in that folder describes each script and where it writes its res
 `codec_suite.py`: its CPU encoder is MPEG-4, not H.264, so its CPU and VPU encoding times are not a like-for-like
 comparison.
 
-## Limitations of the measurements
+## Limitations of the Measurements
 
 - **Timings on the board vary from run to run.** Linux runs other work at the same time, so repeat each run (most
   scripts take `--repeats`) and compare results measured the same way.

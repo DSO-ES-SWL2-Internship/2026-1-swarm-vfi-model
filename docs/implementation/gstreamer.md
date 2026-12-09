@@ -1,4 +1,4 @@
-# GStreamer: building the pipeline
+# GStreamer: Building the Pipeline
 
 !!! info "What part of the design this implements"
     [The video pipeline](../design/pipeline.md), and the frame dropping and gap filling of
@@ -10,9 +10,10 @@
     and which options change the relay's behaviour. You do not need it to run the demos, but you do need it to change
     what the relay does.
 
-## Tools and Libaries
+## Tools and Libraries
 
 **GStreamer** is a library for building media pipelines out of small pieces called **elements**. 
+
 * Each element does
 one job, such as reading a network stream, decoding video or scaling a frame, and passes **buffers** (here, video
 frames or pieces of the stream) to the next element. 
@@ -23,7 +24,7 @@ pixels; this description of a format is called the **caps** (short for capabilit
 `vpudec` and `vpuenc_h264` use the VPU, and `imxvideoconvert_ocl` uses the GPU through OpenCL. Swapping one element
 for another is how the relay on the i.MX8 switches a step between the CPU and a hardware unit.
 
-## Two pipelines, joined by Python
+## Two Pipelines, Joined by Python
 
 As the [design](../design/pipeline.md#two-pipelines-joined-by-the-application) explains, the relay is two pipelines
 with the application in between. The first pipeline is called **arm A**, the second **arm B**. Two special elements
@@ -34,7 +35,7 @@ arm B.
 --8<-- "assets/diagrams/relay-pipeline.svg"
 </div>
 
-## Arm A: receive and prepare
+## Arm A: Receive and Prepare
 
 | Element | What it does | Why |
 | --- | --- | --- |
@@ -43,21 +44,21 @@ arm B.
 | `h264parse` | Finds where each frame starts and ends in the H.264 data | The decoder needs whole frames |
 | decoder | Turns H.264 into raw frames: `vpudec` (on the VPU) or `avdec_h264` (on the CPU) | The first step offloaded to hardware |
 | `queue` | Holds a few frames, and gives everything after it its own thread | See [Threads and queues](#threads-and-queues) |
-| scaler | Shrinks each frame from the video's 854×480 to the model's 448×256: `imxvideoconvert_ocl` (on the GPU), or `videocrop ! videoscale` (on the CPU) | The model takes 448×256 frames only (see [The model](../design/model.md#grey-frames-at-448256)), and shrinking before the model means every later step handles fewer pixels |
+| scaler | Shrinks each frame from the video's 854×480 to the model's 448×256: `imxvideoconvert_ocl` (on the GPU), or `videocrop ! videoscale` (on the CPU) | The model takes 448×256 frames only (see [The model](../design/model.md#input-grey-frames-at-448256)), and shrinking before the model means every later step handles fewer pixels |
 | `videoconvert` | Takes the brightness (Y) plane as a grey image (`GRAY8`) | The model works on grey frames. The scaler kept the YUV format, so this is a copy, with no colour arithmetic |
 | `appsink` | Hands each frame to Python | The way out of arm A |
 
 
 Some notes about the exact implementation follow:
 
-### The scaler keeps the YUV format
+### The Scaler Keeps the YUV Format
 
 As discussed in the [design](../design/pipeline.md#keeping-the-decoders-colour-format), the decoder outputs frames in YUV format, to be fed through the scaler and into the model. This scaler will retain this YUV format, and the model is trained for and uses the brightness (Y) plane. 
 
-`imxvideoconvert_ocl` (GPU scaler) scales in the decoder's own NV12 format (NV12 in, NV12 out), so the `videoconvert` (CPU scaler)
-after it only has to copy the Y plane, with no colour conversion and no range conversion.
+`imxvideoconvert_ocl` (GPU scaler) scales in the decoder's own NV12 format (NV12 in, NV12 out), so the `videoconvert` after it (on the CPU)
+ only has to copy the Y plane, with no colour conversion and no range conversion.
 
-### Cropping is needed only for the CPU scaler on VPU frames
+### Cropping Is Needed Only for the CPU Scaler on VPU Frames
 
 The VPU decoder **pads its frames** to a multiple of 16 pixels (for 480p video, from 854 to 864 columns) and marks the
 real picture with crop information. Only the VPU decoder does this: `avdec_h264` (CPU decoder) gives out frames at their true size.
@@ -77,7 +78,7 @@ real picture with crop information. Only the VPU decoder does this: `avdec_h264`
 None of the three demos uses a real crop. It matters only when the VPU decoder is combined with the CPU scaler, as in
 some of the [measurements](measurement.md).
 
-## The middle: Python
+## The Middle: Python
 
 The Python code between the arms is the method `RandomLossRecovery.on_new_sample` in `relay.py`, which runs once for
 every frame that reaches the `appsink`. It implements the steps described in
@@ -91,7 +92,7 @@ every frame that reaches the `appsink`. It implements the steps described in
    the model as the midpoint of two frames that already exist, and gets the timestamp of its own place in the gap.
 4. **Push everything in order** into arm B's `appsrc`: first the predicted frames, then the kept frame.
 
-## Arm B: encode and send
+## Arm B: Encode and Send
 
 | Element | What it does | Why |
 | --- | --- | --- |
@@ -102,18 +103,18 @@ every frame that reaches the `appsink`. It implements the steps described in
 | `mpegtsmux` | Packs the H.264 into an MPEG transport stream | The same container as the Pi's stream |
 | `tcpserversink` | Waits for the viewer to connect, then sends | With `sync=True`, frames are sent at the pace of their timestamps, so the video plays in real time |
 
-### The output is given the video's frame rate
+### The Output Is Given the Video's Frame Rate
 
 An encoder needs to know the real frame rate. Without it, `avenc_mpeg4` assumes 25 fps and drops frames whose
 timestamps collide on its 25 fps grid. The relay therefore reads the frame rate from the caps that reach the
 `appsink` (24/1) and gives it to the `appsrc`.
 
-## Threads and queues
+## Threads and Queues
 
 A GStreamer pipeline runs in one thread unless something splits it, and a `queue` element does exactly that:
 everything after a `queue` runs in a thread of its own. With the queues, decoding, scaling and the model each work on
 a different frame at the same time, as described in
-[Steps that work side by side](../design/pipeline.md#running-the-steps-in-parallel).
+[Running the Steps in Parallel](../design/pipeline.md#running-the-steps-in-parallel).
 
 The `appsrc` already hands frames to arm B on its own thread, so the model and the encoder run on different threads
 even without the queues (`--no-queues`). The relay's statistics line reports this as `shared_thread: false`.
@@ -147,7 +148,7 @@ The run scripts set their own values for some of these through environment varia
 `LISTEN_PORT`, `IDLE_TIMEOUT` (60), `DROP_PROBABILITY` (0.3) and `MAX_DROP_RUN` (3). When it finishes, the relay
 prints a `relay_stats` line with timing figures, which the [measurement scripts](measurement.md#timing-the-relay) read.
 
-## Common problems
+## Common Problems
 
 | What you see | Why, and what to do |
 | --- | --- |

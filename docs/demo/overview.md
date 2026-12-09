@@ -1,9 +1,9 @@
-# Demonstration overview
+# Demonstration Overview
 
 !!! abstract "What this page covers"
     This page explains what the three demos are meant to show, and what you should see when each one runs correctly. After understanding the demos, you can refer to [Preparing the demos](prepare.md) to set the devices for the demos, and [Running the demos](run.md) to run them.
 
-## The three devices
+## The Three Devices
 
 The demos use three devices on the same Wi-Fi network:
 
@@ -23,7 +23,7 @@ The left panel, **Without VFI**, is a recording made beforehand on the VM, with 
 previous frame held in their place. The right panel, **With VFI**, is the live stream from the relay, with the same
 frames dropped and recovered by the model.
 
-## The three demos
+## The Three Demos
 
 | Demo | What it shows | Relay command (run on the i.MX8) |
 | --- | --- | --- |
@@ -33,31 +33,34 @@ frames dropped and recovered by the model.
 
 Demos 1 and 3 use the same pipeline, with each step offloaded to the different hardware units (rather than running all on the CPU). The difference is that demo 3 adds the load monitor. 
 
-Demo 3 is meant to be shown in comparison to demo 2, to demonstrate the effect on performance and hardware utilisation (% usage) when everything runs on the CPU (demo 2) and when there is hardware offloading (demo 3).
+Demo 3 is meant to be shown in comparison to demo 2, to demonstrate the effect on performance and hardware utilisation when everything runs on the CPU (demo 2) and when there is hardware offloading (demo 3).
 
-## What to expect
+## What to Expect
 
-In every demo, both panels in the viewer are **grey and small (448×256)**, which is the same format the the model is trained on and needs as an input (see [The model](../design/model.md#grey-frames-at-448256)). The two panels start together when the
-first recovered frame arrives and then contineu running side by side at their own respective paces.
+In every demo, both panels in the viewer are **grey and small (448×256)**, which is the same format the model is trained on and needs as an input (see [The model](../design/model.md#input-grey-frames-at-448256)). The two panels start together when the
+first recovered frame arrives and then continue running side by side at their own respective paces.
 
 **Demo 1, full pipeline.** 
+
 * The left panel (video with dropped frames) stutters wherever frames were dropped. 
 * The right panel (video with recovered frames) plays the same
 moments more smoothly, because the missing frames have been replaced by predictions.
 * Note that the predictions are not sharp/high quality. Since the project is about the hardware, the model chosen is small and not tuned for quality.
 
 **Demo 2, all CPU.** 
+
 * The right panel (video with recovered frames) lags behind, because the CPU cannot keep up with real time when it does every
 step itself, and the run takes longer than the trailer. 
 * With the load monitor (`hw_monitor.py`) open, all four CPU cores stay close to full, and the NPU, GPU and VPU rows stay close to zero.
 
 **Demo 3, with hardware.** 
+
 * The right panel keeps up with real time. 
 * With the load monitor open, fewer CPU cores are busy than
 in Demo 2. Additionally, the VPU rows show frames being decoded and encoded, and the GPU and NPU rows show that those units are
 working.
 
-## Limitations of the demos
+## Limitations of the Demos
 
 - **The loss is simulated.** The relay drops frames after decoding them; it does not run over a real lossy network.
 - **The load monitor shows whether a unit is working, not how busy it is.** See

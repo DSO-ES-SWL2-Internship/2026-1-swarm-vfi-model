@@ -1,18 +1,18 @@
-# The video pipeline
+# The Video Pipeline
 
 !!! abstract "What this page covers"
     The model on its own only turns two frames into one. This page describes the video pipeline that the model sits
     in: the harness that turns a compressed video stream into frames for the model, and the model's frames back into
     a stream. It explains the steps of the pipeline, why it is split in two, and why its steps run side by side.
 
-## The problem: from a stream to frames and back
+## The Problem: From a Stream to Frames and Back
 
 The video arrives at the board as a compressed H.264 stream over the network, and it has to leave the same way. The
 model, on the other hand, needs uncompressed grey frames of 448×256 pixels (see [The model](model.md)). Something has
 to turn the stream into frames the model can use, pass the frames to the model, and turn the result back into a
 stream, continuously and fast enough to keep up with the video.
 
-## The idea: a chain of steps
+## The Idea: A Chain of Steps
 
 A *video pipeline* is a chain of steps in which each step does one job on a frame and passes the result to the next.
 The relay on the board uses these steps:
@@ -30,15 +30,16 @@ Each step runs on the unit that suits it, as described in [The hardware](hardwar
 --8<-- "assets/diagrams/demo-setup.svg"
 </div>
 
-## Design decisions
+## Design Decisions
 
-### Two pipelines, joined by the application
+### Two Pipelines, Joined by the Application
 
 A pipeline step normally takes one frame in and gives one frame out. The recovery step does not fit that pattern: it
 needs two frames at once (the frames on either side of a gap), and it sometimes gives out more frames than it
 received. 
 
 The relay is therefore built as **two pipelines with the application in between**. 
+
 - The first pipeline
 receives, decodes and scales, and hands each frame to the application. 
 - The application drops frames, fills the gaps
@@ -56,13 +57,16 @@ with a small buffer (a *queue*) between neighbouring steps, the steps work on di
 is the same idea as an assembly line: once the line is full, a finished frame comes out every time the **slowest**
 step finishes one.
 
-The diagram below illustrates the difference in per-step and overall processing time without (above) and with (below) the queues inserted between tasks. *Note that the time taken for each step are not accurate and are just for illustration.*
+The diagram below illustrates the difference in per-step and overall processing time without (above) and with (below) the queues inserted between tasks. *Note that the time taken by each step is not accurate and is just for illustration.*
 
 <div class="diagram" markdown="0">
 --8<-- "assets/diagrams/threads-queues.svg"
 </div>
 
-### Keeping the decoder's colour format
+This is also why offloading a step to faster hardware speeds up the whole pipeline only if that step was the slowest
+one.
+
+### Keeping the Decoder's Colour Format
 
 The decoder gives out frames in a YUV format, in which the brightness (Y) is stored separately from the colour (U and
 V). 
@@ -70,7 +74,7 @@ V).
 The brightness plane on its own represents exactly the grey image the model needs. The scaling step therefore keeps the YUV
 format, so that taking the grey image afterwards is a plain copy of the brightness.
 
-### Sending at the video's own pace
+### Sending at the Video's Own Pace
 
 The second pipeline sends frames at the pace given by their timestamps, so the viewer receives the video in real time,
 not as fast as the board can produce it. When encoding falls behind, the application waits before handing over more
@@ -82,7 +86,7 @@ frames, instead of collecting frames without limit.
   has to be converted first.
 - **The output is grey and small.** The pipeline sends on the model's own 448×256 grey frames, not the full-colour
   video it received.
-- **The network connections use TCP**. This protocol guarantees that the data is sent, and in the correct order. This is a limitation for two reasons: This is not representative of more realistic use cases, where UDP might be used instead. Additionally, and similarly, the real loss of a multi-hop
+- **The network connections use TCP**. This protocol guarantees that the data is delivered, and in the correct order. This is a limitation for two reasons. First, it is not representative of more realistic use cases, where UDP might be used instead. Second, the real loss of a multi-hop
   network is not reproduced. In our setup, the loss is simulated inside the pipeline (see
   [Recovering lost frames](lost-frames.md#limitations)).
 

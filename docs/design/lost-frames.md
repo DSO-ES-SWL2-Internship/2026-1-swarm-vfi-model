@@ -1,11 +1,11 @@
-# Recovering lost frames
+# Recovering Lost Frames
 
 !!! abstract "What this page covers"
     This page explains the application that the project uses to exercise the hardware: why video frames get lost,
     how video frame interpolation (VFI) can replace them, and how the application fills a gap of several lost frames.
     The next page, [The model](model.md), describes the neural network that makes the replacement frames.
 
-## The problem: frames lost on the way
+## The Problem: Frames Lost on the Way
 
 Video sent over a wireless network that passes through several devices on its way (a *multi-hop* network) can lose
 data at every hop. 
@@ -14,7 +14,7 @@ When a frame does not arrive, there are multiple ways to respond to the dropped 
 again for longer, which is called a *frame hold*. The video keeps playing, but it stutters: motion stops for a moment
 and then jumps ahead.
 
-## The idea: video frame interpolation
+## The Idea: Video Frame Interpolation
 
 Video frame interpolation (VFI) generates a new frame that fits between two existing frames. It is usually used to raise
 a video's frame rate, for example to turn 24 frames per second into 48. 
@@ -26,9 +26,9 @@ arrived: the receiver takes the frames on either side of a gap and predicts what
 --8<-- "assets/diagrams/vfi-concept.svg"
 </div>
 
-## How this project does it
+## How This Project Does It
 
-### Simulating the loss
+### Simulating the Loss
 
 For simplicity (while not realistic), the board drops frames on purpose, right after decoding them, rather than relying on a real lossy network. The frames are dropped with the following pattern:
 
@@ -41,14 +41,14 @@ The random choices come from a generator with a fixed *seed*, so the same seed d
 The demo uses a probability of 0.3, bursts of up to 3 frames and seed 42. The probability is the chance that a burst
 *starts*, not the share of frames lost: with these settings the bursts add up to about 38% of the frames.
 
-### Finding a gap
+### Finding a Gap
 
 To figure out where the gaps from dropped frames are, we make use of timestamps attached to every decoded frame.
 
  At 24 frames per second the frames are 1/24 s apart, so when the time
 between two kept frames is a whole number *n* of frame periods, *n* − 1 frames are missing.
 
-### Filling a gap by repeated halving
+### Filling a Gap by Repeated Halving
 
 The model always predicts the frame exactly halfway between two frames. To fill a gap of several frames, the
 application uses it again and again (i.e. recursively): first it predicts the middle frame of the gap, then the middle of each half, and

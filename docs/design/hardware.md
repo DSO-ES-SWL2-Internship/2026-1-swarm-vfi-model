@@ -1,34 +1,35 @@
-# The hardware: which unit does which job
+# The Hardware: Which Unit Does Which Job
 
 !!! abstract "What this page covers"
     This page introduces the processing units of the i.MX 8M Plus and the idea that the whole project is built
     around: give each part of the application to the hardware unit that was designed for it.
 
-## The problem: one CPU for every job
+## The Problem: One CPU for Every Job
 
-The video application carries out various heavy, repetitive tasks, such as  decoding compressed video, resizing every frame,
+The video application carries out various heavy, repetitive tasks, such as decoding compressed video, resizing every frame,
 running the frames through a neural network, and compressing (i.e. encoding) the result again. 
 
-While it is possible to run all of them on software, i.e. on the CPU (the 4 Arm Cortex A-53 cores), it is not ideal as it will run slow and inefficiently. This is because the CPU is a general-purpose purpose, as opposed to the other hardware units that are specialised to run the various tasks in a fast and efficient manner.
+While it is possible to run all of them in software, i.e. on the CPU (the four Arm Cortex-A53 cores), it is not ideal as it will run slow and inefficiently. This is because the CPU is a general-purpose processor, as opposed to the other hardware units that are specialised to run the various tasks in a fast and efficient manner.
 
 As seen in the demos, the problem with forcing all these tasks onto the CPU is that:
-* Running everything on the CPU is slow. In our video application, the output video is hardly able to keep up with a real-time 24 fps video stream.
+
+* Running everything on the CPU is slow. In our video application, the output video cannot keep up with a real-time 24 fps video stream.
 * These tasks would compete for CPU resources with Linux and other applications that we might want to run.
 
-## The idea: offloading to specialised units
+## The Idea: Offloading to Specialised Units
 
 The i.MX 8M Plus is a system-on-chip (SoC): a single chip that holds the CPU and several specialised processing units,
 all sharing the same memory through an interconnect. 
 
 Rather than running all of the tasks on the CPU, we **offload** them, which means to move a job from the CPU to the specialised hardware units.
 
-Through offloading, we are able to run the program faster, and also free up CPU resources, so that it can be used to run Linux, the core application logic, and other applications that we might want to put run as well.
+Through offloading, we are able to run the program faster, and also free up CPU resources, so that it can be used to run Linux, the core application logic, and other applications that we might want to run as well.
 
 <div class="diagram" markdown="0">
 --8<-- "assets/diagrams/soc.svg"
 </div>
 
-### What each unit is designed for
+### What Each Unit Is Designed For
 
 | Unit | Designed for | Key facts |
 | --- | --- | --- |
@@ -46,7 +47,7 @@ The specifications come from NXP's i.MX 8M Plus fact sheet, datasheet and
 Machine Learning User's Guide (UG10166); see the
 [credits](https://github.com/DSO-ES-SWL2-Internship/2026-1-swarm-vfi-model#credits-and-references).
 
-## The NPU, the focus of the project
+## The NPU, the Focus of the Project
 
 The NPU is the unit built for neural network inference, and running the project's model on it is the main goal.
 
@@ -55,11 +56,11 @@ Two properties of the NPU guide the design of the model and of the application a
 - **It computes in fixed point only.** The NPU works with whole numbers (INT8 or INT16), not floating-point numbers.
   A model has to be *quantised* before it can run there: its values are stored as 8-bit integers together with a
   scale that maps them back to real numbers. Any operation left in floating point falls back to the CPU.
-- **Only some operations are supported.** The NPU is only able to run and accelerate a select set of operators, as outlined in [this list](https://github.com/nxp-imx/ethos-u-vela/blob/lf-6.12.3_1.0.0/SUPPORTED_OPS.md). When attempting to run a model on the NPU with operators outside of this list, the model inference will 'fallback' to using the CPU.
+- **Only some operations are supported.** The NPU is only able to run and accelerate a select set of operators, as outlined in [NXP's list for the VX delegate](https://github.com/nxp-imx/tflite-vx-delegate-imx/blob/lf-6.18.20_2.0.0/op_status.md). When attempting to run a model on the NPU with operators outside of this list, the model inference will 'fallback' to using the CPU.
 
 [The model](model.md) explains how these constraints shaped the network.
 
-## How this project assigns the work
+## How This Project Assigns the Work
 
 Each step of the application runs on the unit whose design matches it:
 

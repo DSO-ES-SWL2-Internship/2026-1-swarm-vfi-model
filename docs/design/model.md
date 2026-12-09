@@ -1,18 +1,18 @@
-# The model
+# The Model
 
 !!! abstract "What this page covers"
     This page describes the neural network that predicts the missing frames: the idea behind it, the decisions that
     fit it to the NPU and to the video, the data it learns from, and how its predictions are judged. How to train and
     export it is on the [TensorFlow and TensorFlow Lite](../implementation/tensorflow.md) page.
 
-## The problem: a model that fits the hardware
+## The Problem: A Model That Fits the Hardware
 
 [Recovering lost frames](lost-frames.md) needs a model that takes two video frames and predicts the frame halfway
 between them. The model has to run on the NPU, which computes only in fixed point
 (see [The hardware](hardware.md#the-npu-the-focus-of-the-project)), and it has to keep up with a 24 fps video,
 which leaves 1/24 s, or about 41.7 ms, for each frame.
 
-## The idea: a blend plus a correction
+## The Idea: A Blend Plus a Correction
 
 ### Linear Blend
 In recovering frames over gaps, there are various techniques to make a guess for the frame that was lost. The simplest technique is called *linear blend*, which involves taking the average of the frame before and the frame after it. 
@@ -41,6 +41,7 @@ Two details make it work well:
 The correction itself comes from a small *U-Net*, a common network shape for image-to-image tasks (such as image segmentation). 
 
 The main ideas of a U-Net are outlined as such:
+
 * **Encoder:** Its first half shrinks the image twice while learning more and more features (16, 32 and then 64 channels)
 * **Decoder:** Its second half grows the image back to full size. 
 * **Skip Connections:** pass the fine detail from each
@@ -48,7 +49,7 @@ encoder stage straight to the decoder stage of the same size, so that detail is 
 
 All in all, these features of the U-Net enable it to capture both global patterns and finer details that help in producing the recovered frame.
 
-## Model Design decisions
+## Model Design Decisions
 
 ### Input Grey Frames at 448×256
 
@@ -60,13 +61,14 @@ The model works on grey images of 448×256 pixels:
 - **Video range, because that is what the decoder gives.** In video, brightness usually runs from 16 (black) to 235
   (white) rather than from 0 to 255. The model is trained on frames in this same range, so the application does not
   have to convert them.
-- **448×256.** Fewer pixels mean less work for each prediction. A low resolution is deliberately chosen so that a smaller model needs to be trained (meaning faster training runs).
+- **448×256.** Fewer pixels mean less work for each prediction. A low resolution is deliberately chosen so that training and inference are faster.
 
-### Fixed point for the NPU
+### Fixed Point for the NPU
 
 In order for the model to run, and run optimally on the NPU:
+
 * The trained model is quantised to 8-bit integers (INT8) when it is
-exported, so that it is supportd by the NPU. 
+exported, so that it is supported by the NPU. 
 * There is one scale factor per layer (called per-tensor quantisation), as per NXP's recommendation. 
 * The input and the output are INT8 as well, so no part of the
 model falls back to the CPU. 
@@ -74,9 +76,9 @@ model falls back to the CPU.
 Quantising loses a little accuracy compared with the floating-point model, which is the price of running on the NPU. 
 
 The export has a few more rules of its own; the
-[export section](../implementation/tensorflow.md#export-it-for-the-npu) lists them with their reasons.
+[export section](../implementation/tensorflow.md#step-2-export-it-for-the-npu) lists them with their reasons.
 
-### The training data
+### The Training Data
 
 The model learns from groups of three frames: the two outer frames are its input and the middle frame is the answer
 it should give. Two sources provide these groups:
@@ -84,8 +86,9 @@ it should give. Two sources provide these groups:
 - **Frames from three open Blender films** (*Big Buck Bunny*, *Elephants Dream* and *Tears of Steel*), 80% of the
   training examples. The films contain plenty of motion, so the model learns how moving objects should look between
   two frames.
-- **Vimeo-90K triplets**, 20% of the training examples (only, to keep training runs short). Vimeo-90K is a widely used dataset of three-frame clips from
-  real videos. On its own it has too little motion: a model trained only on it learns to blend rather than to follow
+- **Vimeo-90K triplets**, 20% of the training examples. Vimeo-90K is a widely used dataset of three-frame clips from
+  real videos. It adds real camera footage to the animated films, so that the model learns from a mix of sources
+  and types of video. On its own it has too little motion: a model trained only on it learns to blend rather than to follow
   movement.
 
 From the films, the training takes frames *t*, *t* + *g* and *t* + 2*g*, with a gap *g* of either 1 or 2 frames. The
@@ -98,7 +101,7 @@ also flipped and played backwards at random, which gives the model more variety 
 The demo's own film, the *Sintel* trailer, is never used for training. It is kept for testing, so the scores show how
 the model does on a film it has not seen.
 
-## How the predictions are judged
+## How the Predictions Are Judged
 
 The model's predictions are compared with the real middle frames, using three standard scores, and with the same
 scores for two simple methods: frame hold (repeat the previous frame) and linear blend.

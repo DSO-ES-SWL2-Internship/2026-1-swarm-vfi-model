@@ -1,4 +1,4 @@
-# TensorFlow and TensorFlow Lite: training and exporting the model
+# TensorFlow and TensorFlow Lite: Training and Exporting the Model
 
 !!! info "What part of the design this implements"
     [The model](../design/model.md): its architecture, its training data and its INT8 form for the NPU.
@@ -16,6 +16,7 @@ and trains it with a few function calls. Training happens on the VM, in 32-bit f
 trained model file (`.keras`).
 
 Export and Inference: **TensorFlow Lite** (TFLite) is TensorFlow's format and runtime for small devices. 
+
 - TFLite's *converter*, which runs on the
 VM, turns a trained model into a compact `.tflite` file and can quantise it to INT8 on the way. 
 - TFLite's *runtime*, which
@@ -26,14 +27,14 @@ runs on the board, loads the `.tflite` file and runs it, on the NPU if it is tol
 --8<-- "assets/diagrams/ml-workflow.svg"
 </div>
 
-## The process for any model
+## The Process for Any Model
 
 Getting a model onto the NPU takes two steps:
 
 **Step 1: design and train the model.** Three things to choose:
 
 - **The type of model.** Make sure the NPU supports the operations the model uses, by checking NXP's [list of
-  operations](https://github.com/nxp-imx/ethos-u-vela/blob/lf-6.12.3_1.0.0/SUPPORTED_OPS.md) supported by the VX delegate in the i.MX Machine Learning User's Guide (UG10166).
+  operations supported by the VX delegate](https://github.com/nxp-imx/tflite-vx-delegate-imx/blob/lf-6.18.20_2.0.0/op_status.md), which the i.MX Machine Learning User's Guide (UG10166) refers to.
 - **The architecture**: for a neural network, how many layers it has and of which types.
 - **The data**: collect it or find it, and split it into training, validation and test sets, so that the model is
   always tested on examples it has not learned from.
@@ -41,6 +42,7 @@ Getting a model onto the NPU takes two steps:
 The training program is then written and run in Python with Keras.
 
 **Step 2: export it for the NPU.** 
+
 - The trained model is converted from `.keras` to `.tflite` and quantised from FP32
 to INT8 in the same step. 
 - The `.tflite` file is then copied to the board.
@@ -49,9 +51,9 @@ The rest of this page follows these two steps for the project's model.
 
 Running the model is outlined in the page on [NPU Inference](./npu-inference.md).
 
-## Step 0: Set up the Python environment
+## Step 0: Set Up the Python Environment
 
-Before training the model, we want to setup the environment for which the training and export scripts live and run in.
+Before training the model, we want to set up the environment that the training and export scripts run in.
 
 On the VM, in the repository folder:
 
@@ -73,7 +75,7 @@ environment in every new terminal before you run the model scripts.
     A Python program that imports both libraries crashes if it imports TensorFlow first. `model/evaluate.py` already
     imports `torch` first; keep that order in any script of your own.
 
-## Step 1a: Prepare the data
+## Step 1a: Prepare the Data
 
 The training will require a large dataset for the model to learn from. We will need to prepare the **training data** (for training the model) and **test data** (for evaluating how good the model is).
 
@@ -99,7 +101,7 @@ The data is quite large and therefore does not live in the repository. We will n
 4. **The Sintel trailer**, for the test set, in `streaming/videos/sintel_trailer-480p.mp4`
    (see [Get the videos](../demo/prepare.md#get-the-videos)).
 
-## Step 1b: Train it
+## Step 1b: Train It
 
 From the `model/` folder:
 
@@ -107,7 +109,7 @@ From the `model/` folder:
 python3 train.py              # -> ../artifacts/vfi_unet.keras
 ```
 
-For the training script (`train.py`), some of the defaults settings are described as below:
+For the training script (`train.py`), some of the default settings are described below:
 
 - **The loss** is the Charbonnier loss: the absolute difference between the predicted and the real frame, rounded
   off near zero so that it is smooth everywhere. Like the absolute difference, and unlike a squared difference, it is
@@ -117,7 +119,7 @@ For the training script (`train.py`), some of the defaults settings are describe
 - **The length**: 12 epochs of 250 steps, each step a batch of 8 examples, with 20% of the examples from Vimeo-90K
   (`--vimeo-fraction`) and random seed 0.
 
-## Step 2: Export it for the NPU
+## Step 2: Export It for the NPU
 
 From the `model/` folder:
 
@@ -149,7 +151,7 @@ The export calibrates the quantisation on 100 real pairs of frames from the Blen
     The output's scale comes from the calibration and is not a round number, so the relay turns the model's INT8 output
     back into pixel values with a 256-entry lookup table, one entry for each possible output value.
 
-## Evaluate the model's accuracy
+## Evaluate the Model's Accuracy
 
 ```bash
 python3 evaluate.py           # PSNR, SSIM and LPIPS, beside frame hold and linear blend
@@ -163,7 +165,7 @@ After any change to the model or its export, also time the new `.tflite` file on
 ([Measurement: timing a model](measurement.md#timing-a-model)), and note the frame size with the time, because the
 time depends on the number of pixels.
 
-## Files and their meaning
+## Files and Their Meaning
 
 | File | What it does |
 | --- | --- |
@@ -176,7 +178,7 @@ time depends on the number of pixels.
 | `model/experiments/` | The runs behind the choices, and other model experiments (see its README) |
 | `artifacts/vfi_unet.keras`, `artifacts/vfi_unet.tflite` | The deployed model (under 1 MB together, tracked in git) |
 
-## Common problems
+## Common Problems
 
 | What you see | Why, and what to do |
 | --- | --- |

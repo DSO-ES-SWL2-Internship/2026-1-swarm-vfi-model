@@ -1,4 +1,4 @@
-# NPU inference: running the model on the NPU
+# NPU Inference: Running the Model on the NPU
 
 !!! info "What part of the design this implements"
     [The hardware](../design/hardware.md#the-npu-the-focus-of-the-project): the NPU's part of the work, and
@@ -11,7 +11,7 @@
 
 ## Tools and Libraries
 
-Three pieces of libraries are used so that the application is able to run the model's inference, and to request for this inference to run on the NPU. All three are part of the board's Linux image
+Three libraries are used so that the application is able to run the model's inference, and to request for this inference to run on the NPU. All three are part of the board's Linux image
 (see [Yocto](yocto.md)):
 
 1. *Running model inference:* **The TensorFlow Lite runtime** loads a `.tflite` model and runs it. Python programs use it through the
@@ -21,7 +21,7 @@ Three pieces of libraries are used so that the application is able to run the mo
    the model on the CPU.
 3. *Delegate's "backend":* **TIM-VX**, the library underneath the delegate that compiles the model's operations into commands for the NPU.
 
-## What an application does
+## What an Application Does
 
 Whether it is written in Python or in C++, an application that uses the NPU goes through the same four steps:
 
@@ -89,7 +89,7 @@ stacked as two channels, as the relay does it (see [GStreamer: the middle](gstre
     int8_t* result = interp->typed_output_tensor<int8_t>(0);
     ```
 
-## Ways to build an application
+## Ways to Build an Application
 
 There are three ways to put your own program on the board, from the quickest to change to the most permanent:
 
@@ -101,7 +101,7 @@ There are three ways to put your own program on the board, from the quickest to 
 
 For day-to-day work, use Python or the SDK. The recipe route suits a release, and this page only outlines it.
 
-### Method 1: a Python script
+### Method 1: A Python Script
 
 A Python script needs no build step, and the Python example above is the core of one.
 
@@ -122,17 +122,18 @@ Remember that, if you want to use a library, you must make sure that it is insid
 
 ### Method 2: C++ with the SDK
 
-The 2nd and 3rd method involves building the application in C++, rather than in Python. Method 2 involves compiling the C++ code in the development machine (the VM) but for running on the i.MX8. This is known as **cross-compiling**.
+The 2nd and 3rd methods build the application in C++, rather than in Python. Method 2 involves compiling the C++ code in the development machine (the VM) but for running on the i.MX8. This is known as **cross-compiling**.
 
 For development of programs for the i.MX8, and with the libraries that you intend to use, you can use Yocto Bitbake (see [Yocto Bitbake](./yocto.md)) to get the **SDK**. This SDK comes with the cross-compiler and
 with a copy of the board's libraries and headers (TFLite 2.19 and the VX delegate among them). This all-in-one 'package' means that a program built with
 it links against exactly the libraries the board has.
 
-!!! info "Why cross-compile?" The CPU on your laptop is much more powerful than the CPU on the i.MX 8M Plus, so compiling programs on the laptop would be much faster. Furthermore, there is typically much more storage on the laptop than there is on the SD card, so there is more space to fit a large compiler. Since we are compiling programs for the i.MX8 but on the laptop (each with their own different architectures), we need a cross-compiler to bridge this architectural gap.
+!!! info "Why cross-compile?"
+    The CPU on your laptop is much more powerful than the CPU on the i.MX 8M Plus, so compiling programs on the laptop would be much faster. Furthermore, there is typically much more storage on the laptop than there is on the SD card, so there is more space to fit a large compiler. Since we are compiling programs for the i.MX8 but on the laptop (each with their own different architectures), we need a cross-compiler to bridge this architectural gap.
 
-#### 1. Build the SDK (once)
+#### 1. Build the SDK (Once)
 
-Inside the Yocto build environment (see [Yocto: a shell inside the build environment](yocto.md#a-shell-inside-the-build-environment)):
+Inside the Yocto build environment (see [Yocto: a shell inside the build environment](yocto.md#method-2-a-shell-inside-the-build-environment)):
 
 ```bash
 bitbake -k core-image-base -c populate_sdk
@@ -148,7 +149,7 @@ The result is an installer of about 2 GB in
 `fsl-imx-xwayland-glibc-x86_64-core-image-base-armv8a-imx8mpevk-toolchain-6.18-wrynose.sh`. It is made from the same
 image recipe as the board's image, so its libraries match the board's.
 
-#### 2. Install the SDK (once)
+#### 2. Install the SDK (Once)
 
 ```bash
 ./fsl-imx-xwayland-glibc-x86_64-core-image-base-armv8a-imx8mpevk-toolchain-6.18-wrynose.sh -d ~/sdk/imx8mp
@@ -162,7 +163,7 @@ echo $CXX      # aarch64-poky-linux-g++ ... --sysroot=...
 which cmake    # a path under ~/sdk/imx8mp
 ```
 
-#### 3. Build your program
+#### 3. Build Your Program
 
 The example program in `model/cpp/npu_infer_test` finds TFLite through its pkg-config file:
 
@@ -186,7 +187,7 @@ file build/npu_infer_test     # ELF 64-bit LSB pie executable, ARM aarch64
 
 The `file` command is the quickest way to confirm that the program was built for the board and not for the VM.
 
-#### 4. Copy and run
+#### 4. Copy and Run
 
 The program reads the model at run time, so copy both the model and the program:
 
@@ -198,7 +199,7 @@ ssh root@<board address> ./npu_infer_test vfi_unet.tflite
 The program is small (about 215 KB), because it is linked dynamically: it uses the board's own
 `libtensorflow-lite.so`.
 
-### Method 3: a Yocto recipe
+### Method 3: A Yocto Recipe
 
 This 3rd method, much like the 2nd method, makes use of a C++ application. Unlike Method 2 (compiling the program by itself and copying it over to the board, separate from the image), Method 3 integrates the application into the Linux image itself. In other words, the image comes with the application inside.
 
@@ -209,7 +210,7 @@ handled for you, which suits a finished program.
 The disadvantage is that every time you want to make a change, it is a rebuild and a fresh SD card, which
 makes it a poor fit for day-to-day development. [Yocto](yocto.md) explains how recipes and layers work.
 
-## Moving files to and from the board
+## Moving Files to and from the Board
 
 | What | How |
 | --- | --- |
@@ -217,12 +218,12 @@ makes it a poor fit for day-to-day development. [Yocto](yocto.md) explains how r
 | A folder, sending only what changed | `rsync -av folder/ root@<board address>:~/folder/` (`rsync` is in the image) |
 | A terminal without the network | The serial console: `/dev/ttyUSB2`, 115200 baud, user `root`, no password (see [Open the serial console](../demo/prepare.md#open-the-serial-console)) |
 
-## Common problems
+## Common Problems
 
 | What you see | Why, and what to do |
 | --- | --- |
 | The first inference takes a long time | The NPU is compiling the model. This is normal, and happens again after every model change. The relay caches the compiled model in `artifacts/vx_cache/` |
-| The model runs, but at CPU speed (slow) | Either the delegate was not loaded (check that `/usr/lib/libvx_delegate.so` exists and that the program loads it), or the model contains floating-point operations. Export it again with `export_tflite.py` ([the export rules](tensorflow.md#export-it-for-the-npu)) |
+| The model runs, but at CPU speed (slow) | Either the delegate was not loaded (check that `/usr/lib/libvx_delegate.so` exists and that the program loads it), or the model contains floating-point operations. Export it again with `export_tflite.py` ([the export rules](tensorflow.md#step-2-export-it-for-the-npu)) |
 | `Setup node STACK fail` | The model has a flexible batch size. Export it again with the batch fixed at 1 |
 
 !!! tip "Next"

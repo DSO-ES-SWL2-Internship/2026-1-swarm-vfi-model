@@ -33,27 +33,30 @@ To reduce this stuttering, **Video frame interpolation (VFI)** replaces these lo
 In this project, the predictions come from a small neural network, **the model**, which runs on the NPU. 
 
 The model sits
-inside a **video pipeline** on the board. The video pipeline prepare the frames to be fed into the model, runs the model inference, and makes use of the generated frame to assemble the smoother output video.
+inside a **video pipeline** on the board. The video pipeline prepares the frames to be fed into the model, runs the model inference, and makes use of the generated frame to assemble the smoother output video.
 
 The project attempts **hardware utilisation** by offloading the various tasks of the video pipeline to various hardware units. For example, the VPU decodes
-and encodes the MP4 video, the GPU adjusts the video's resolution and the NPU speeds up the machine learning model.
+and encodes the H.264 video, the GPU adjusts the video's resolution and the NPU speeds up the machine learning model.
 
 ### Project Demo
-The demo uses three devices. 
+The demo uses three devices.
+
 1. A Raspberry Pi 4B streams a video to the i.MX 8M Plus board. 
 2. The i.MX 8M Plus drops frames on purpose, to simulate a lossy network. It then recovers them with the model. 
-3. This recovered video stream is forwarded to a a computer (a virtual machine), so that a side-by-side comparison (lossy vs recovered) can be shown.
+3. This recovered video stream is forwarded to a computer (a virtual machine), so that a side-by-side comparison (lossy vs recovered) can be shown.
 
 ### Focus of Project
-The project is focuses on using the hardware, exploring its how to use the hardware and why we might want to use the hardware (thorugh the benefits that it provides).
+The project focuses on the hardware: how to use it, and why we might want to use it (through the benefits that it provides).
 
 As such, the project doesn't optimise the visual quality produced by the VFI model. 
-* A small model is used for demonstration purposes, and also because a smaller model would allow for faster prototyping (i.e. faster model training and deployment). 
-* While optimisations to improve the quality of VFI is not explored, this documentation still shares about its basic implementation.
 
-## How these pages are organised
+* A small model is used for demonstration purposes, and also because a smaller model would allow for faster prototyping (i.e. faster model training and deployment). 
+* While optimisations to improve the quality of VFI are not explored, this documentation still shares about its basic implementation.
+
+## How These Pages Are Organised
 
 The pages are in three sections. 
+
 1. **Design** explains the ideas and the decisions behind the project: what each part is for, and why it is built the way it is.
 2. **Demonstration** talks about the project demos, and how to prepare and run them. 
 3. **Implementation** describes
@@ -61,6 +64,7 @@ the tools and libraries used to build each part, and how the project uses them. 
 development. 
 
 Recommended reading order:
+
 1. To see the project working first, start with the [demonstration overview](demo/overview.md). 
 2. To understand it, read the design pages in order. 
 3. To build upon it, go to the implementation pages.

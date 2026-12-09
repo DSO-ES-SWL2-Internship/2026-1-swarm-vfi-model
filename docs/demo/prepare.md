@@ -1,11 +1,11 @@
-# Preparing the demos
+# Preparing the Demos
 
 !!! abstract "What this page covers"
     This page sets up the three devices so that they can run the demos. Each device needs setting up only once. The
     steps go device by device, and at the end a short set of checks confirms that everything is ready. To understand
     what the devices will do, read the [demonstration overview](overview.md) first.
 
-## What you need
+## What You Need
 
 | Device | What the project used | Notes |
 | --- | --- | --- |
@@ -22,7 +22,7 @@
 
 ## 1. The VM
 
-### Get the code
+### Get the Code
 
 === "With git"
 
@@ -45,7 +45,7 @@
 
 The rest of these pages give paths inside this folder, the *repository folder*.
 
-### Install the system packages
+### Install the System Packages
 
 ```bash
 sudo apt install ffmpeg python3-gi gir1.2-gtk-3.0 \
@@ -56,14 +56,14 @@ sudo apt install ffmpeg python3-gi gir1.2-gtk-3.0 \
 `ffmpeg` makes the "Without VFI" video in the next step, and the other packages run the viewer: its window (GTK) and
 its GStreamer pipelines, used from Python through PyGObject (`python3-gi`). The demo needs only the system's own
 `python3` and these packages. The Python environment with TensorFlow is needed only to train or export the model,
-and is described in [TensorFlow and TensorFlow Lite](../implementation/tensorflow.md#set-up-the-python-environment).
+and is described in [TensorFlow and TensorFlow Lite](../implementation/tensorflow.md#step-0-set-up-the-python-environment).
 
 !!! warning "Python virtual environments and the viewer"
     The viewer needs PyGObject, which `apt` installs for the system's Python. A virtual environment sees it only if it
     was created with `--system-site-packages`, as the one on the TensorFlow page is. In any other environment the
     viewer stops with `No module named 'gi'`; run `deactivate` first, or call `/usr/bin/python3` directly.
 
-### Get the videos
+### Get the Videos
 
 The demo plays one video, the *Sintel* trailer. The VM needs it twice: as the original, and as the "Without VFI"
 recording that the viewer plays in its left panel. Both go in `streaming/videos/`, a folder that is not in git:
@@ -94,20 +94,20 @@ this video again with the same values, or the two panels will stutter in differe
 The Pi only streams a video file, so its setup is short. Work on the Pi itself (with a screen and keyboard) until it
 is on the network; after that you can use SSH from the VM.
 
-### Join the network
+### Join the Network
 
 Connect the Pi to the same Wi-Fi network as the board, with its usual network settings (the desktop's network menu,
 or `sudo raspi-config`). Find its address with `hostname -I`, and check from the VM that you can log in:
 `ssh pi@<Pi address>`.
 
-### Install the packages
+### Install the Packages
 
 ```bash
 sudo apt install git python3-gi gir1.2-gstreamer-1.0 gstreamer1.0-tools \
     gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
 ```
 
-### Get the sender and the video
+### Get the Sender and the Video
 
 The sender, `sender.py`, finds the video relative to its own location, so the two have to be in the repository's
 folder layout, in `~/vfi` on the Pi.
@@ -147,9 +147,9 @@ Either way, the Pi should now have these three files:
 ~/vfi/streaming/videos/sintel_trailer-480p.mp4
 ```
 
-## 3. The i.MX 8M Plus board
+## 3. The i.MX 8M Plus Board
 
-### The Linux image
+### The Linux Image
 
 The board runs a custom Linux image built with Yocto. The image already contains everything the relay needs:
 TensorFlow Lite 2.19 with NXP's VX delegate (the software that hands the model to the NPU), GStreamer with NXP's
@@ -162,7 +162,7 @@ installed on the board.
 2. Set the board's boot switches to **0011** (boot from the SD card). These switches are found at the switch bank `SW4` located near the power switch.
 3. Insert the card and power the board on.
 
-### Open the serial console
+### Open the Serial Console
 
 The serial console is a text terminal on the board that works without any network, and it is how you find the
 board's address and fix its network settings. Connect the board's debug USB port to the VM and open
@@ -173,7 +173,7 @@ password.
     Close any other program that uses the port (PuTTY, for example) before you open it. Two programs reading the same
     port garble each other's output.
 
-### Join the network
+### Join the Network
 
 The image joins the Wi-Fi network whose name and password were written into it when it was built. To use a different
 network, edit the settings on the board and restart Wi-Fi, from the serial console:
@@ -183,7 +183,7 @@ vim /etc/wpa_supplicant/wpa_supplicant-mlan0.conf     # set ssid="..." and psk="
 systemctl restart wpa_supplicant@mlan0
 ```
 
-To change it in the image itself, see [Yocto: Wi-Fi](../implementation/yocto.md#part-2-a-custom-recipe-wi-fi).
+To change it in the image itself, see [Yocto: Wi-Fi](../implementation/yocto.md#part-2-a-custom-recipe-wi-fi-connectivity-example).
 
 Then find the board's address with `ip addr show mlan0` (the `inet` line), and check from the VM that you can log in:
 `ssh root@<board address>`.
@@ -192,7 +192,7 @@ If the board did not get an address, run `wpa_cli -i mlan0 scan` and then `udhcp
 there is no `mlan0` interface at all, the Wi-Fi driver did not load; see
 [Yocto: common problems](../implementation/yocto.md#common-problems).
 
-### Copy the relay and the model
+### Copy the Relay and the Model
 
 The board does not need the video, because it receives it from the Pi. It needs the relay's scripts and the model.
 
@@ -223,7 +223,7 @@ The relay finds the model at `../../artifacts/vfi_unet.tflite`, relative to its 
 layout matters. It also keeps the compiled NPU version of the model in `artifacts/vx_cache/`, so the compiling is done
 only once.
 
-### Check that the NPU runs the model
+### Check That the NPU Runs the Model
 
 Before anything else, check that the model runs on the NPU. This is the quickest test that the image, the NPU
 software and the model are all working:
@@ -236,7 +236,7 @@ software and the model are all working:
 The output should end with an `Inference (avg)` line and contain no errors. The first inference is much slower than
 the others, because the NPU compiles the model on its first run.
 
-### Turn on the load monitor (once per boot)
+### Turn On the Load Monitor (Once per Boot)
 
 The load monitor, `hw_monitor.py`, reads the GPU and NPU load from the kernel's debug file system, which has to be
 mounted after every boot:
@@ -245,7 +245,7 @@ mounted after every boot:
 mount -t debugfs none /sys/kernel/debug     # "already mounted" is fine
 ```
 
-## Check that everything is ready
+## Check That Everything Is Ready
 
 | Check | Command | What you should see |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-# Yocto: building the board's Linux image
+# Yocto: Building the Board's Linux Image
 
 !!! info "What part of the design this implements"
     The environment that every part of the [video pipeline](../design/pipeline.md) runs in: the Linux system on the
@@ -30,7 +30,7 @@ specification, from source code. Some of the important words/terms to learn abou
 Two files decide what an image contains: `local.conf` holds the settings and the list of packages, and
 `bblayers.conf` lists the layers that are used.
 
-## Before you build
+## Before You Build
 
 NXP's Yocto releases support only certain Linux distributions as the build machine, so the project builds **inside a
 Docker container** that provides one, using NXP's `imx-docker` scripts. For the release used here, the container runs
@@ -42,7 +42,7 @@ Ubuntu 24.04. The build targets:
 - image `core-image-base`, with the project's additions on top
 
 You need Docker on the build machine, and plenty of disk space and time: a first build downloads and compiles the
-whole system. <!-- TODO(Roel): add the disk space and RAM your build used, and roughly how long the first build took. -->
+whole system.
 
 ```bash
 git clone https://github.com/DSO-ES-SWL2-Internship/2026-1-swarm-imx8-docker.git imx-docker
@@ -65,15 +65,16 @@ The files that are important for the project's custom image:
     directly in `build_fsl-imx-xwayland/conf/` is lost on the next one. The layer list in `myconf/bblayers.conf` must
     keep the project's layer: `BBLAYERS += "${BSPDIR}/sources/meta-dso"`.
 
-## Build the image
+## Build the Image
 
 There are two ways to run a build:
+
 1. `./myrun.sh` does the whole job from start to finish, and is the one to use for a
 first build and whenever the settings in `myconf/` change. 
 2. A shell inside the container gives you `bitbake` to run
 yourself, which is quicker for building one recipe or the SDK, but skips some of the steps.
 
-### Method 1: The full build: `myrun.sh`
+### Method 1: The Full Build: `myrun.sh`
 
 ```bash
 ./mybuild.sh      # once: builds the Docker image
@@ -88,9 +89,9 @@ yourself, which is quicker for building one recipe or the SDK, but skips some of
 4. **Builds the image** (`bitbake core-image-base`).
 
 Later builds are much faster, because BitBake reuses the results of everything that did not change (its *shared
-state cache*, or *sstate cache*). This is known as incremental builds.
+state cache*, or *sstate cache*). This is known as an incremental build.
 
-### Method 2: A shell inside the build environment
+### Method 2: A Shell Inside the Build Environment
 
 To run `bitbake` yourself, for example to build a single recipe or the SDK, start the container with the same
 settings that `myrun.sh` uses. Without them, `docker-run.sh` falls back to other defaults (another distro, image and
@@ -120,12 +121,12 @@ cp ../myconf/* conf/
 Either way, the finished image is in `build_fsl-imx-xwayland/tmp/deploy/images/imx8mpevk/`. The file you want is
 `core-image-base-imx8mpevk.rootfs.wic.zst`.
 
-### Flash the image
+### Flash the Image
 
 Writing the image to an SD card erases the card, so **check the device name first** with `lsblk`, and use the whole
 disk (for example `/dev/sdb`), not a partition (`/dev/sdb1`). Writing to the wrong disk destroys its contents.
 
-Quick check: You can run `lsblk` with and without the SD card plug in. The device/partitions that show up only with the SD card plugged in are the ones for the SD card.
+Quick check: You can run `lsblk` with and without the SD card plugged in. The device/partitions that show up only with the SD card plugged in are the ones for the SD card.
 
 ```bash
 ./flash-sd.sh -n /dev/sdX      # dry run: does all the checks and writes nothing
@@ -138,7 +139,7 @@ U-Boot's built-in defaults, including the device tree described [below](#part-3-
 
 Then set the board's boot switches to **0011** (boot from the SD card), insert the card and power on.
 
-## Part 1: add ready-made packages
+## Part 1: Add Ready-Made Packages
 
 This is the easy case, and most of what you will do. NXP and the Yocto community already have recipes for almost
 everything, so you only have to **say which ones you want in the image**, in `local.conf`:
@@ -161,22 +162,23 @@ The project adds these packages, grouped by purpose:
 | Networking | `openssh` (through `EXTRA_IMAGE_FEATURES`), `net-tools`, `avahi-daemon`, `avahi-libnss-mdns`, `iperf3` |
 | Development and debugging | `git`, `ca-certificates`, `vim`, `gdbserver`, `htop`, `rsync`, `sysstat`, `perf`, and `package-management` (through `EXTRA_IMAGE_FEATURES`) |
 | Measurement | `nnshark` (a GStreamer tracer that reports the load of the G2D, the 3D GPU and the NPU), tested but not used at the end|
+| Earlier experiments | `onnxruntime`, and `nnstreamer` with its TFLite, Python and query packages. Neither is used by the relay |
 
 **To add a package:** find its recipe name (`bitbake -s | grep <name>`), add it to `IMAGE_INSTALL:append`, build the
 image, and write it to the SD card again.
 
-## Part 2: a custom recipe: Wi-Fi connectivity example
+## Part 2: A Custom Recipe: Wi-Fi Connectivity Example
 
 If you want to add a custom recipe, so that you can have your own custom programs or configurations built into the image, you can refer to this part of the guide below. This will walk through how to build a custom recipe, with custom Wi-Fi connectivity as a worked example:
 
-NXP's barebones image cannot know how *this* board should join *this* network. That needs changes cannot be done through a ready-made package. As such, you need to have a custom recipe. In this example, you would need a kernel option, a boot setting, and some configuration files. This recipe lives in the `meta-dso` layer.
+NXP's barebones image cannot know how *this* board should join *this* network. That needs changes that cannot be made through a ready-made package. As such, you need to have a custom recipe. In this example, you would need a kernel option, a boot setting, and some configuration files. This recipe lives in the `meta-dso` layer.
 
-### The pattern
+### The Pattern
 
 Every customisation in `meta-dso` is a **bbappend** that does the same four things:
 
 ```text
- # 1. look for files next to this recipe
+# 1. look for files next to this recipe
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"    
            
 # 2. add our file to the recipe's sources
@@ -187,13 +189,13 @@ do_install:append() {
     install -D -m0644 ${UNPACKDIR}/mlan0.network ${D}${systemd_unitdir}/network/25-mlan0.network
 }
 
-# 4. tell the package manager it belongs here
+# 4. tell the packaging step that this file belongs in the package
 FILES:${PN} += "${systemd_unitdir}/network/25-mlan0.network"
 ```
 
 The last line is easy to forget, and without it the file is built but never ends up in the package.
 
-### The pieces that make Wi-Fi work
+### The Pieces That Make Wi-Fi Work
 
 The board's Wi-Fi is an NXP 88W8997 chip on a **PCIe** card, driven by the `mwifiex` driver. Connecting by itself at
 boot takes five pieces:
@@ -206,7 +208,7 @@ boot takes five pieces:
 | **Join the network** | `recipes-connectivity/wpa-supplicant/` | Installs `/etc/wpa_supplicant/wpa_supplicant-mlan0.conf` (readable by root only) and starts `wpa_supplicant@mlan0.service` at boot |
 | **Get an address** | `recipes-core/systemd/systemd-conf_%.bbappend` | A `systemd-networkd` file, `25-mlan0.network`, that asks for an address by DHCP when the `mlan0` interface appears |
 
-### Setting your own network
+### Setting Your Own Network
 
 The network's name and password are in
 `meta-dso/recipes-connectivity/wpa-supplicant/files/wpa_supplicant-mlan0.conf`:
@@ -232,7 +234,7 @@ Put your own values in before you build. On a board that is already running, the
     itself if that happens.
 
 
-## Part 3: the device tree and the Cortex-M7
+## Part 3: The Device Tree and the Cortex-M7
 
 The *device tree* is a file that tells the Linux kernel which hardware the board has and how it is connected. NXP
 provides several for the EVK, and U-Boot loads one of them at boot. None of NXP's trees fits this image as shipped:
@@ -255,7 +257,7 @@ Both U-Boot changes are made by patching U-Boot's source before it is built (`do
 of U-Boot's built-in defaults. A U-Boot setting changed by hand on the board (`setenv`, `saveenv`) would be lost
 whenever the card is written again; patching the recipe makes the fix part of every build. *In general, things you change when the board is powered on live only as long as the image lives. If you flash a new image, then whatever changes you make in the U-Boot or with programs on the board won't be remembered.*
 
-### Smaller customisations
+### Smaller Customisations
 
 | Recipe | What it does |
 | --- | --- |
@@ -263,7 +265,7 @@ whenever the card is written again; patching the recipe makes the fix part of ev
 | `base-files_%.bbappend` | Installs a `.bashrc` and a `.profile` for `root`. It uses `${ROOT_HOME}`, not `/etc/skel`, because `skel` is copied only when a *new* account is created, and `root` already exists |
 | `nativesdk-packagegroup-sdk-host.bbappend` | Removes `nativesdk-mxsldr`, a tool for older i.MX chips that this board does not need. Its source server was down, which broke the SDK build |
 
-## Write your own bbappend
+## Write Your Own bbappend
 
 1. Find the recipe you want to change: `bitbake-layers show-recipes '<name>*'`.
 2. In `meta-dso`, create the same folder path, and a file named after the recipe followed by `_%.bbappend` (the `%`
@@ -273,7 +275,7 @@ whenever the card is written again; patching the recipe makes the fix part of ev
 5. Build the recipe on its own first, `bitbake <recipe>`, and then the image.
 6. To see which bbappends apply to a recipe, run `bitbake-layers show-appends`.
 
-## Common problems
+## Common Problems
 
 | What you see | Why, and what to do |
 | --- | --- |

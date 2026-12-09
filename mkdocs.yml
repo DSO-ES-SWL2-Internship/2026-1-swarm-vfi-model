@@ -59,17 +59,17 @@ extra_css:
 nav:
   - Home: index.md
   - Design:
-      - The hardware: design/hardware.md
-      - Recovering lost frames: design/lost-frames.md
-      - The model: design/model.md
-      - The video pipeline: design/pipeline.md
+      - The Hardware: design/hardware.md
+      - Recovering Lost Frames: design/lost-frames.md
+      - The Model: design/model.md
+      - The Video Pipeline: design/pipeline.md
   - Demonstration:
       - Overview: demo/overview.md
-      - Preparing the demos: demo/prepare.md
-      - Running the demos: demo/run.md
+      - Preparing the Demos: demo/prepare.md
+      - Running the Demos: demo/run.md
   - Implementation:
       - TensorFlow and TensorFlow Lite: implementation/tensorflow.md
-      - NPU inference: implementation/npu-inference.md
+      - NPU Inference: implementation/npu-inference.md
       - GStreamer: implementation/gstreamer.md
       - Yocto: implementation/yocto.md
       - Measurement: implementation/measurement.md
