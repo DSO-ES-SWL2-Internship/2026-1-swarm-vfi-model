@@ -1,0 +1,12 @@
+Ubuntu 22.04.5 LTS
+Python 3.10.12
+ffmpeg=7:4.4.2-0ubuntu0.22.04.1
+gir1.2-gtk-3.0=3.24.33-1ubuntu2.2
+gstreamer1.0-gtk3=1.20.3-0ubuntu1.12
+gstreamer1.0-libav=1.20.3-0ubuntu1
+gstreamer1.0-plugins-bad=1.20.3-0ubuntu1.1
+gstreamer1.0-plugins-base=1.20.1-1ubuntu0.10
+gstreamer1.0-plugins-good=1.20.3-0ubuntu1.12
+gstreamer1.0-plugins-ugly=1.20.1-1
+gstreamer1.0-tools=1.20.3-0ubuntu1.2
+python3-gi=3.42.1-0ubuntu1

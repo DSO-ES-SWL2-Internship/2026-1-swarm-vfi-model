@@ -1,0 +1,8 @@
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+Python 3.11.2
+gir1.2-gstreamer-1.0=1.22.0-2+deb12u1
+gstreamer1.0-plugins-bad=1.22.0-4+deb12u7
+gstreamer1.0-plugins-base=1.22.0-3+rpt1+deb12u6
+gstreamer1.0-plugins-good=1.22.0-5+rpt2+deb12u3
+gstreamer1.0-tools=1.22.0-2+deb12u1
+python3-gi=3.42.2-3+b1
