@@ -3,4 +3,4 @@
 !requirements.txt
 !*.sh
 !.gitignore
-!*.md
+!*.md!apt-versions-*.txt
